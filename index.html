@@ -2,6 +2,8 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MoneyPilot Beta – Geld im Griff, ADHS-freundlich</title>
 <meta name="description" content="Teste die Beta von MoneyPilot: Tagesbudget, Kaufcheck und Fixkosten auf einen Blick. Mit Beispieldaten, ohne Anmeldung, nichts wird gesendet.">
@@ -95,6 +97,6 @@
 
 <footer class="foot"><div class="wrap"><span id="ver">MoneyPilot Beta</span><a href="feedback.html">Feedback</a><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a></div></footer>
 <script src="config.js"></script>
-<script>{ const c = window.MP_BETA || {}; const v = document.getElementById('ver'); if (c.version) v.textContent = 'MoneyPilot ' + c.version + (c.betaEnd ? ' · Beta-Test bis ' + c.betaEnd : ''); }</script>
+<script src="js/site.js"></script>
 </body>
 </html>

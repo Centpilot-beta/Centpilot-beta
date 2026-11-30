@@ -1,0 +1,86 @@
+// Klick-Test im echten Browser (Chromium, iPhone-Ansicht): node tests/e2e.js
+// Prüft die wichtigsten Abläufe und dass dabei keine einzige Anfrage an fremde Server geht.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { chromium, devices } = require('playwright');
+
+const ROOT = path.join(__dirname, '..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.csv': 'text/csv', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
+
+const server = http.createServer((req, res) => {
+  let p = decodeURIComponent(req.url.split('?')[0]);
+  if (p.endsWith('/')) p += 'index.html';
+  const file = path.join(ROOT, p);
+  if (!file.startsWith(ROOT) || !fs.existsSync(file)) { res.writeHead(404); return res.end(fs.readFileSync(path.join(ROOT, '404.html'))); }
+  res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
+  fs.createReadStream(file).pipe(res);
+});
+
+(async () => {
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const U = `http://127.0.0.1:${server.address().port}/`;
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ ...devices['iPhone 13'] });
+  const page = await ctx.newPage();
+  const errors = [], external = [], fails = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error' || /Content Security Policy/i.test(m.text())) errors.push(m.text()); });
+  page.on('request', r => { if (!r.url().startsWith(U) && !r.url().startsWith('blob:') && !r.url().startsWith('data:')) external.push(r.url()); });
+  const check = (ok, msg) => { if (!ok) fails.push(msg); console.log(`${ok ? '✓' : '✗'} ${msg}`); };
+  const noOverflow = async name => check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name}: keine seitliche Verschiebung`);
+
+  for (const s of ['', 'feedback.html', 'impressum.html', 'datenschutz.html']) { await page.goto(U + s); await noOverflow(s || 'Startseite'); }
+  const notFound = await page.goto(U + 'gibt-es-nicht');
+  check(notFound.status() === 404 && (await page.textContent('h1')).includes('nicht gefunden'), '404-Seite');
+  errors.length = 0; // die absichtlich aufgerufene 404-Seite zählt nicht als Fehler
+
+  await page.goto(U + 'app/'); await page.waitForTimeout(400);
+  check(await page.isVisible('[data-w=ok]'), 'Begrüßung beim ersten Start');
+  await page.click('[data-w=ok]');
+  check((await page.textContent('#demoTag')).includes('Beispieldaten'), 'Beta-Kennzeichnung sichtbar');
+  await page.fill('#price', '49'); await page.waitForTimeout(150);
+  check(/Ja|Knapp|Nein/.test(await page.textContent('#verdict')), 'Kaufcheck antwortet');
+
+  await page.click('#addBtn'); await page.waitForTimeout(200);
+  await page.fill('#txForm input[name=amount]', '12,50'); await page.fill('#txForm input[name=payee]', 'Testbäcker');
+  await page.click('#txForm button.btn:not(.dang)'); await page.waitForTimeout(200);
+  await page.goto(U + 'app/#umsaetze'); await page.waitForTimeout(200);
+  check((await page.textContent('#view')).includes('Testbäcker'), 'Ausgabe eintragen');
+
+  for (const h of ['import', 'mehr', 'mehr/recurring', 'mehr/goals', 'mehr/erfolge', 'mehr/debts', 'mehr/categories', 'mehr/rules', 'mehr/einstellungen', 'mehr/bank', 'mehr/daten']) {
+    await page.goto(U + 'app/#' + h); await page.waitForTimeout(120); await noOverflow('App #' + h);
+  }
+  await page.goto(U + 'app/#mehr/bank');
+  check((await page.textContent('#view')).includes('ausgeschaltet'), 'Bankabruf-Seite zeigt nur Hinweis');
+  check(!(await page.$('input[type=password]')), 'Kein Passwort-/Token-Feld in der App');
+
+  await page.goto(U + 'app/#import'); await page.waitForTimeout(200);
+  await page.setInputFiles('#csvFile', path.join(ROOT, 'assets/beispiel-umsaetze.csv')); await page.waitForTimeout(400);
+  const go = await page.$('[data-act=impGo]'); if (go) await go.click(); await page.waitForTimeout(300);
+  check(/übernommen/.test(await page.textContent('#toast')), 'CSV-Import der Beispieldatei');
+
+  await page.goto(U + 'app/#mehr/daten'); await page.click('[data-act=demoReset]'); await page.waitForTimeout(200);
+  await page.goto(U + 'app/#umsaetze'); await page.waitForTimeout(200);
+  check(!(await page.textContent('#view')).includes('Testbäcker'), 'Zurücksetzen auf Beispieldaten');
+
+  await page.goto(U + 'app/#mehr/daten'); await page.click('[data-act=resetAsk]'); await page.click('[data-act=reset]'); await page.waitForTimeout(200);
+  await page.fill('#setupForm input[name=bal]', '850'); await page.click('#setupForm button'); await page.waitForTimeout(300);
+  check((await page.textContent('#view')).includes('850'), 'Leer starten + Einrichtung');
+
+  const keys = await page.evaluate(() => Object.keys(localStorage));
+  check(keys.length === 1 && keys[0] === 'moneypilot.public-beta.v1', 'Nur ein lokaler Speicher-Schlüssel');
+  check(await page.evaluate(() => document.cookie === ''), 'Keine Cookies');
+
+  await page.goto(U + 'feedback.html');
+  await page.check('input[name=gesamt][value="4"]'); await page.fill('#verwirrend', 'Test'); await page.click('button[type=submit]');
+  const out = await page.textContent('#out');
+  check(out.includes('Gesamteindruck (1-5): 4') && out.includes('Unklar/verwirrend: Test'), 'Feedback-Text wird erstellt');
+
+  check(external.length === 0, `Keine Anfragen an fremde Server${external.length ? ': ' + external.join(', ') : ''}`);
+  check(errors.length === 0, `Keine Fehler in der Konsole${errors.length ? ': ' + errors.join(' | ') : ''}`);
+
+  await browser.close(); server.close();
+  if (fails.length) { console.error(`\n${fails.length} Prüfung(en) fehlgeschlagen`); process.exit(1); }
+  console.log('\nKlick-Test ok');
+})().catch(e => { console.error(e); server.close(); process.exit(1); });

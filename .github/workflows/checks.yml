@@ -1,0 +1,27 @@
+name: Prüfungen
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Rechenkern
+        run: node tests/unit.test.js
+      - name: Datenschutz-Scan
+        run: node tests/privacy-scan.js
+      - name: Browser installieren
+        run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
+      - name: Klick-Test im Browser
+        run: node tests/e2e.js

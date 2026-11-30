@@ -1,0 +1,17 @@
+{
+  "name": "moneypilot-beta",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MoneyPilot Beta – statische Web-App mit Beispieldaten, ohne Server-Verbindungen",
+  "license": "UNLICENSED",
+  "scripts": {
+    "test": "npm run test:unit && npm run test:privacy && npm run test:e2e",
+    "test:unit": "node tests/unit.test.js",
+    "test:privacy": "node tests/privacy-scan.js",
+    "test:e2e": "node tests/e2e.js",
+    "start": "python3 -m http.server 8000"
+  },
+  "devDependencies": {
+    "playwright": "1.48.2"
+  }
+}

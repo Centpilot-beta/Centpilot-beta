@@ -36,7 +36,7 @@ function saveLocal() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Speichern nicht möglich. Bitte Backup exportieren.'); }
 }
 function save() {
-  if (!applying) { S.mt = Date.now(); if (S.sync && S.sync.token && !S.demo) { S.cloudDirty = true; schedulePush(); } }
+  if (!applying) S.mt = Date.now();
   saveLocal();
 }
 load();
@@ -187,11 +187,6 @@ function todoList() {
   if (C.duplicates) out.push({ lvl: 'bad', t: `${C.duplicates} mögliche Doppelbuchungen`, s: 'Prüfen und doppelte löschen', href: '#umsaetze/hinweis' });
   C.aboCandidates.forEach(a => out.push({ lvl: 'warn', t: `Mögliches Abo: ${a.payee}`, s: `${fm(a.amount)} wiederholt. Anlegen oder kündigen?`, href: '#mehr/recurring', act: 'aboNew', arg: a.payee + '|' + a.amount }));
   C.pots.filter(p => p.share > 1).forEach(p => out.push({ lvl: 'bad', t: `Topf ${p.name} überzogen`, s: `${fm0(p.spent - p.limit)} über Limit`, href: '#umsaetze' }));
-  (S.syncStatus || []).forEach(b => {
-    const left = b.valid_until ? Math.floor((Date.parse(b.valid_until) - Date.now()) / 864e5) : 999;
-    if (b.last_error) out.push({ lvl: 'bad', t: `Bankabruf ${b.bank}: Fehler`, s: b.last_error, href: '#mehr/bank' });
-    else if (left < 14) out.push({ lvl: left < 0 ? 'bad' : 'warn', t: `${b.bank} neu bestätigen`, s: left < 0 ? 'Freigabe abgelaufen' : `Freigabe endet in ${left} Tagen`, href: '#mehr/bank' });
-  });
   const now = Date.now();
   (S.wishlist || []).forEach(w => {
     const ready = now - w.ts >= 864e5;
@@ -553,16 +548,6 @@ function bind(v, sub) {
     if (a === 'wishOpen') wishSheet(arg);
     if (a === 'wish') { const what = ''; S.wishlist.push({ id: MP.uid(), what: what || 'Kauf', price: num(ui.price), ts: Date.now() }); ui.price = ''; refresh(); toast('Gemerkt. Morgen entscheidest du.'); }
     if (a === 'bought') { const p = num(ui.price); ui.price = ''; txSheet({ id: '', date: C.now, payee: '', purpose: '', amount: -p, ownCat: '', ownRef: '', note: '' }); }
-    if (a === 'bankGo') {
-      el.disabled = true;
-      api('start', { bank: arg, country: 'DE', redirect: location.origin + location.pathname })
-        .then(d => { location.href = d.url; }).catch(err => { el.disabled = false; toast(err.message); });
-    }
-    if (a === 'bankOff') {
-      if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = 'Sicher?'; return; }
-      api('disconnect', { bank: arg }).then(() => syncStatus(true)).then(() => { route(); toast('Getrennt'); }).catch(err => toast(err.message));
-    }
-    if (a === 'syncNow') { el.disabled = true; el.textContent = 'Rufe ab …'; api('run', {}).then(() => pull(true)).then(n => { toast(n ? `${n} neue Umsätze ✓` : 'Nichts Neues'); }).catch(err => toast(err.message)).finally(() => route()); }
     if (a === 'calmOn') { S.settings.calm = true; ui.showAll = false; refresh(); toast('Ruhig-Modus an. Nur noch das Wichtigste.'); }
     if (a === 'calmOff') { S.settings.calm = false; ui.showAll = false; refresh(); }
     if (a === 'showAll') { ui.showAll = true; route(); }
@@ -623,19 +608,6 @@ function bind(v, sub) {
       S.corrections.push({ id: MP.uid(), month: C.now, amount: diff, note: 'Abgleich Kontostand' }); refresh(); toast(`Korrektur ${fm(diff)} gebucht`);
     };
   }
-  if (v === 'mehr' && sub === 'bank') {
-    if ($('#tokForm')) $('#tokForm').onsubmit = async e => { e.preventDefault(); S.sync = { ...(S.sync || {}), token: new FormData(e.target).get('token').trim() }; saveLocal(); await syncStatus(true); await pollCloud(true); route(); toast('Gespeichert ✓'); };
-    const q = $('#bankQ');
-    if (q) q.oninput = async () => {
-      const term = q.value.trim().toLowerCase(); const box = $('#bankList');
-      if (term.length < 2) { box.textContent = 'Tippe einen Namen ein.'; return; }
-      try {
-        if (!ui.banks) { box.textContent = 'Lade Bankliste …'; ui.banks = (await api('banks', { country: 'DE' })).banks; }
-        const hits = ui.banks.filter(b => b.name.toLowerCase().includes(term)).slice(0, 12);
-        box.innerHTML = hits.length ? `<div class="list" style="margin:0">${hits.map(b => `<button class="li" data-act="bankGo" data-arg="${esc(b.name)}"><span class="main"><span class="t">${esc(b.name)}</span><span class="s">Freigabe bis ${b.maxDays || '?'} Tage</span></span><span aria-hidden="true">›</span></button>`).join('')}</div>` : 'Keine Bank gefunden. Anderen Namen versuchen.';
-      } catch (err) { box.textContent = err.message; }
-    };
-  }
   if (v === 'mehr' && sub === 'daten') {
     $('#jsonFile').onchange = async e => {
       try { const d = JSON.parse(await e.target.files[0].text()); if (!d.tx || !d.settings) throw 0; S = { ...MP.emptyState(), ...MP.sharedPart(d), resetAt: Date.now() }; S.demo = false; refresh(); pushNow(true); toast('Backup geladen ✓'); }
@@ -645,13 +617,7 @@ function bind(v, sub) {
 }
 $('#addBtn').onclick = () => txSheet(null);
 
-// ---------- Demo: kein Server, kein Bankabruf, kein Gerätesync ----------
-async function api() { throw new Error('In der Beta-Demo nicht verfügbar.'); }
-async function syncStatus() { }
-async function pull() { return 0; }
-function schedulePush() { }
-async function pushNow() { }
-async function pollCloud() { return false; }
+// ---------- Beta: kein Server, kein Bankabruf, kein Gerätesync (bewusst nicht enthalten) ----------
 async function boot() {
   if (S.betaIntro) {
     openSheet(`<h2>Willkommen zur MoneyPilot-Beta 👋</h2>
@@ -684,7 +650,7 @@ function setupSheet() {
       const keep = { categories: S.categories, rules: S.rules, goals: S.goals || [], };
       S = { ...MP.emptyState(), ...keep, demo: true, resetAt: Date.now() };
       S.settings = { startBalance: num(f.bal), startDate: MP.localToday(), buffer: num(f.buf), testDate: '' };
-      save(); pushNow(true); closeSheet(); ui.month = null; location.hash = '#heute'; route();
+      save(); closeSheet(); ui.month = null; location.hash = '#heute'; route();
       toast('Fertig! Tipp: Fixkosten unter Mehr eintragen.');
     };
   });

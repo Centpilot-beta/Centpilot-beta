@@ -657,7 +657,7 @@ async function boot() {
     openSheet(`<h2>Willkommen zur MoneyPilot-Beta 👋</h2>
     <p>Schön, dass du testest! Hier siehst du MoneyPilot mit <b>erfundenen Beispieldaten</b>.</p>
     <ul class="small"><li><b>Heute:</b> Tagesbudget und Kaufcheck ausprobieren.</li><li><b>+</b> Ausgabe eintragen, <b>Umsätze</b> durchsehen.</li><li><b>Mehr:</b> Fixkosten, Sparziele, Schulden.</li></ul>
-    <p class="small mut">Alles bleibt nur in deinem Browser. Nichts wird gesendet. Bitte keine echten Bank- oder Zugangsdaten eingeben. Bankabruf und Gerätesync sind in der Demo aus.</p>
+    <p class="small mut">Alles bleibt nur in deinem Browser. Deine Eingaben werden nicht gesendet. Bitte keine echten Bank- oder Zugangsdaten eingeben. Bankabruf und Gerätesync sind in der Demo aus.</p>
     <p class="small">Danach freuen wir uns über dein Feedback: Mehr → <b>Beta-Feedback geben</b>.</p>
     <button class="btn full" data-w="ok">Los geht's</button>`, root => { root.querySelector('[data-w=ok]').onclick = () => { S.betaIntro = false; saveLocal(); closeSheet(); }; });
   }

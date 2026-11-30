@@ -401,7 +401,7 @@ function field([k, label, type, opts], val) {
 function txSheet(t) {
   const isNew = !t;
   t = t || { id: '', date: C.now, payee: '', purpose: '', amount: '', ownCat: '', ownRef: '', note: '' };
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const SR = null; // Beta: Spracherkennung des Browsers aus (Chrome schickt Audio an Google). Diktieren über die Handy-Tastatur bleibt möglich.
   let sign = t.amount === '' ? -1 : (t.amount > 0 ? 1 : -1);
   const cl = t.id ? MP.classify(S, t) : null;
   const catOpts = sg => [['', cl ? `Auto: ${cl.cat}` : 'Automatisch'], ...(sg > 0 ? inCats() : outCats()).map(c => [c, c])];

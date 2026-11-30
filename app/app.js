@@ -1,6 +1,8 @@
-/* MoneyPilot BETA-DEMO – nur fiktive Beispieldaten. Kein Server, kein Bankabruf, kein Gerätesync. Daten bleiben im Browser des Testers. */
+/* MoneyPilot BETA – erzeugt von tools/build-app.mjs aus Live-App v0.9.2. Nicht von Hand ändern.
+   Kein Server, kein Bankabruf, kein Gerätesync, keine Browser-Spracherkennung. Daten bleiben im Browser des Testers. */
 {
 const KEY = 'moneypilot.public-beta.v1';
+const CFG = window.MP_BETA || {};
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const eur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
@@ -18,30 +20,33 @@ const num = v => { if (typeof v === 'number') return v; const n = MP.parseAmount
 let S;
 function load() {
   try { const raw = localStorage.getItem(KEY); if (raw) { S = JSON.parse(raw); return; } } catch (e) { /* privat/gesperrt */ }
-  S = demoData(); S.betaIntro = true;
+  S = MP.emptyState(); S.welcome = true;
 }
-// Beispieldaten so verschieben, dass der letzte Beispielmonat der aktuelle Monat ist
+let applying = false;
 function demoData() {
   const s = MP.demoState(); const today = MP.localToday();
   const [ty, tm] = today.split('-').map(Number); const k = (ty - 2026) * 12 + (tm - 11);
   const sh = d => d ? MP.addMonths(d, k) : d;
   s.settings.startDate = sh(s.settings.startDate); s.settings.testDate = '';
-  s.recurring.forEach(r => { r.first = sh(r.first); r.cancelled = sh(r.cancelled); });
-  s.debts.forEach(d => { d.firstRate = sh(d.firstRate); });
+  (s.recurring || []).forEach(r => { r.first = sh(r.first); r.cancelled = sh(r.cancelled); });
+  (s.incomes || []).forEach(r => { r.first = sh(r.first); r.end = sh(r.end); });
+  (s.debts || []).forEach(d => { d.firstRate = sh(d.firstRate); });
   s.tx.forEach(t => { t.date = sh(t.date); }); s.tx = s.tx.filter(t => t.date <= today);
   s.demo = true; return s;
 }
-let applying = false;
+const betaKeep = () => ({ betaOk: S.betaOk, betaSince: S.betaSince || Date.now(), fbDone: S.fbDone, fbLater: S.fbLater });
+// Sync-Zustand früh anlegen: save() kann schon beim Start (Migration) einen Upload planen
+let pushT = null, pushing = false, pushAgain = false;
 function saveLocal() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Speichern nicht möglich. Bitte Backup exportieren.'); }
 }
 function save() {
-  if (!applying) S.mt = Date.now();
+  if (!applying) { S.mt = Date.now(); if (S.sync && S.sync.token && !S.demo) { S.cloudDirty = true; schedulePush(); } }
   saveLocal();
 }
 load();
 // Keine Beispieldaten mehr: alter Demo-Stand wird durch einen leeren Start ersetzt (Sync-Passwort bleibt)
-delete S.sync; delete S.syncStatus; S.welcome = false;
+delete S.sync; delete S.syncStatus;
 ['goals', 'corrections', 'wishlist'].forEach(k => { if (!Array.isArray(S[k])) S[k] = []; });
 if (!S.deleted) S.deleted = {};
 S.settings.testDate = '';
@@ -52,6 +57,23 @@ if (!S.categories.some(c => c.type === 'transfer')) {
   S.rules.unshift(...fresh);
   save();
 }
+// Migration v0.9: Einnahmearten (Prämie, Zuschuss), passende Regeln und Liste „Regelmäßige Einnahmen“ nachrüsten
+function migrateIncome() {
+  if (!Array.isArray(S.incomes)) S.incomes = [];
+  let changed = false;
+  const fresh = MP.emptyState();
+  fresh.categories.filter(c => c.type === 'in' && !S.categories.some(x => x.name === c.name)).forEach(c => {
+    const at = S.categories.map(x => x.type).lastIndexOf('in');
+    S.categories.splice(at + 1, 0, { ...c }); changed = true;
+  });
+  const newRules = fresh.rules.filter(r => ['Prämie', 'Zuschuss'].includes(r.cat) && !S.rules.some(x => x.word === r.word));
+  if (newRules.length) {
+    const at = S.rules.findIndex(r => r.word === 'ERSTATTUNG');
+    S.rules.splice(at >= 0 ? at + 1 : S.rules.length, 0, ...newRules); changed = true;
+  }
+  return changed;
+}
+if (migrateIncome()) save();
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { }
 
 let ui = { month: null, filter: 'alle', price: '', imp: null };
@@ -68,12 +90,19 @@ function route() {
   const [v, sub] = (location.hash.slice(1) || 'heute').split('/');
   const fn = VIEWS[v] || viewToday;
   C = MP.compute(S);
-  $('#demoTag').hidden = false;
+  $('#demoTag').hidden = !S.demo;
   document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('on', a.dataset.v === (VIEWS[v] ? v : 'heute')));
-  $('#view').innerHTML = fn(sub);
-  bind(v, sub);
+  try { $('#view').innerHTML = ((VIEWS[v] ? v : 'heute') === 'heute' ? betaBanner() : '') + fn(sub); bind(v, sub); }
+  catch (e) { console.error(e); $('#view').innerHTML = `<div class="card"><b>Diese Seite konnte nicht angezeigt werden.</b><p>Deine Daten sind sicher. Bitte einmal neu laden.</p><p><button class="btn" onclick="location.reload()">Neu laden</button></p><small style="opacity:.6">${esc(e.message)}</small></div>`; }
 }
 window.addEventListener('hashchange', () => { ui.showAll = false; route(); window.scrollTo(0, 0); });
+function betaBanner() {
+  if (S.welcome) return '';
+  if (S.demo) return '<div class="card beta-note"><b>Du siehst erfundene Beispieldaten.</b> <span class="small">Probier ruhig alles aus.</span><div class="acts"><button class="btn" data-act="betaOwn">Mit eigenem Kontostand starten</button></div></div>';
+  const days = S.betaSince ? (Date.now() - S.betaSince) / 864e5 : 0;
+  if (!S.fbDone && days >= 7 && !(S.fbLater > Date.now())) return '<div class="card beta-note"><b>Kurzes Feedback? 🙏</b> <span class="small">Du testest seit einer Woche. Etwa 3 Minuten.</span><div class="acts"><a class="btn" href="../feedback.html" data-act="fbGo">Feedback geben</a><button class="btn sec" data-act="fbLater">Später</button></div></div>';
+  return '';
+}
 function refresh() { save(); route(); checkBadges(); }
 function tomb(id) { if (id) { S.deleted = S.deleted || {}; S.deleted[id] = Date.now(); } }
 
@@ -108,6 +137,7 @@ function viewToday() {
     <div class="sub"><span>Rest im Monat: <b>${fm(C.rest)}</b></span><span>${C.daysLeft} ${C.daysLeft === 1 ? "Tag" : "Tage"} übrig</span></div>
   </section>
   <p class="say">${say}</p>
+  ${nextIncomeHtml()}
 
   <h2>Kann ich mir das leisten?</h2>
   <form class="card buy" id="buyForm" autocomplete="off">
@@ -120,12 +150,25 @@ function viewToday() {
   <div class="list">${todos.length ? todos.map(t => `<a class="li" href="${t.href || '#heute'}" ${t.act ? `data-act="${t.act}" data-arg="${esc(t.arg || '')}"` : ''}><span class="dot ${t.lvl}"></span><span class="main"><span class="t">${esc(t.t)}</span><span class="s">${esc(t.s)}</span></span><span aria-hidden="true">›</span></a>`).join('') : '<div class="empty">Nichts offen. 👍</div>'}</div>
 
   <h2>Nächste 7 Tage</h2>
-  <div class="list">${C.soon.length ? C.soon.map(i => `<div class="li"><span class="dot ${i.overdue ? 'bad' : ''}"></span><span class="main"><span class="t">${esc(i.name)}</span><span class="s">${i.overdue ? 'Überfällig? Prüfen' : i.date === C.now ? 'Heute' : dShort(i.date)} · ${esc(i.type)}</span></span><span class="amt">${fm(-i.amount)}</span></div>`).join('') : '<div class="empty">Keine Abbuchungen in den nächsten 7 Tagen.</div>'}</div>
+  <div class="list">${soonAll().length ? soonAll().map(i => i.type === 'Einnahme'
+    ? `<div class="li"><span class="dot ${i.late ? 'warn' : 'ok'}"></span><span class="main"><span class="t">${esc(i.name)}</span><span class="s">${i.late ? 'Noch nicht da? Prüfen' : i.date === C.now ? 'Heute' : dShort(i.date)} · Einnahme erwartet</span></span><span class="amt pos">${fm(i.amount)}</span></div>`
+    : `<div class="li"><span class="dot ${i.overdue ? 'bad' : ''}"></span><span class="main"><span class="t">${esc(i.name)}</span><span class="s">${i.overdue ? 'Überfällig? Prüfen' : i.date === C.now ? 'Heute' : dShort(i.date)} · ${esc(i.type)}</span></span><span class="amt">${fm(-i.amount)}</span></div>`).join('') : '<div class="empty">Nichts fällig in den nächsten 7 Tagen.</div>'}</div>
 
   <h2>Budget-Töpfe</h2>
   <div class="list">${C.pots.length ? C.pots.slice().sort((a, b) => b.share - a.share).filter((p, i) => p.spent > 0 || i < 3).map(potHtml).join('') : '<div class="empty">Noch keine Limits. Unter Mehr → Kategorien kannst du Monatslimits setzen.</div>'}</div>
   ${goalsHtml()}
   ${S.settings.calm ? '<div class="acts"><button class="btn sec" data-act="calmBack">Zurück zur ruhigen Ansicht</button></div>' : ''}`;
+}
+function soonAll() {
+  return [...C.soon, ...C.incomingSoon.filter(i => !i.received)].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+}
+function nextIncomeHtml() {
+  const n = C.nextIncome;
+  if (!n) return '';
+  const days = MP.dayNum(n.date) - MP.dayNum(C.now);
+  const when = days === 0 ? 'heute' : days === 1 ? 'morgen' : `in ${days} Tagen (${dShort(n.date)})`;
+  const icon = (MP.INCOME_TYPES.find(x => x[0] === n.cat) || ['', '💶'])[1];
+  return `<a class="incnext" href="#mehr/incomes"><span>${icon} Nächste Einnahme: <b>${esc(n.name)}</b> ${when} · ${fm0(n.amount)}</span><small>Zählt fürs Budget, sobald das Geld da ist.</small></a>`;
 }
 function potHtml(p) {
   const cls = p.share > 1 ? 'bad' : p.share > C.monthGone + 0.15 ? 'warn' : '';
@@ -182,11 +225,17 @@ function verdictHtml() {
 function todoList() {
   const out = [];
   C.overdue.forEach(i => out.push({ lvl: 'bad', t: `${i.name}: Abbuchung fehlt`, s: `Fällig am ${dDE(i.date)} · ${fm(i.amount)}. Kontoauszug importieren oder prüfen.`, href: '#import' }));
+  C.incomeLate.forEach(i => out.push({ lvl: 'warn', t: `${i.name}: noch nicht da?`, s: `Erwartet am ${dDE(i.date)} · ${fm(i.amount)}. Sobald es auf dem Konto ist, eintragen oder Bankabruf abwarten.`, act: 'incBook', arg: i.name }));
   if (C.daysSinceTx >= 7) out.push({ lvl: 'warn', t: 'Kontoauszug importieren', s: C.lastTx ? `Letzter Umsatz vor ${C.daysSinceTx} Tagen` : 'Noch keine Umsätze', href: '#import' });
   if (C.uncategorized) out.push({ lvl: 'warn', t: `${C.uncategorized} Umsätze ohne Kategorie`, s: 'Antippen und einsortieren', href: '#umsaetze/hinweis' });
   if (C.duplicates) out.push({ lvl: 'bad', t: `${C.duplicates} mögliche Doppelbuchungen`, s: 'Prüfen und doppelte löschen', href: '#umsaetze/hinweis' });
   C.aboCandidates.forEach(a => out.push({ lvl: 'warn', t: `Mögliches Abo: ${a.payee}`, s: `${fm(a.amount)} wiederholt. Anlegen oder kündigen?`, href: '#mehr/recurring', act: 'aboNew', arg: a.payee + '|' + a.amount }));
   C.pots.filter(p => p.share > 1).forEach(p => out.push({ lvl: 'bad', t: `Topf ${p.name} überzogen`, s: `${fm0(p.spent - p.limit)} über Limit`, href: '#umsaetze' }));
+  (S.syncStatus || []).forEach(b => {
+    const left = b.valid_until ? Math.floor((Date.parse(b.valid_until) - Date.now()) / 864e5) : 999;
+    if (b.last_error) out.push({ lvl: 'bad', t: `Bankabruf ${b.bank}: Fehler`, s: b.last_error, href: '#mehr/bank' });
+    else if (left < 14) out.push({ lvl: left < 0 ? 'bad' : 'warn', t: `${b.bank} neu bestätigen`, s: left < 0 ? 'Freigabe abgelaufen' : `Freigabe endet in ${left} Tagen`, href: '#mehr/bank' });
+  });
   const now = Date.now();
   (S.wishlist || []).forEach(w => {
     const ready = now - w.ts >= 864e5;
@@ -293,6 +342,13 @@ const ENT = {
     line: r => [r.name, `${r.type} · ${({ 1: 'monatlich', 3: 'vierteljährlich', 6: 'halbjährlich', 12: 'jährlich' })[r.interval] || ''}${r.cancelled ? ' · gekündigt' : ''}`, fm(-r.amount)],
     blank: () => ({ name: '', type: 'Fixkosten', cat: 'Wohnen', amount: 0, interval: 1, first: C.now, cancelled: '' }),
   },
+  incomes: {
+    title: 'Regelmäßige Einnahmen', hint: 'Gehalt, Kindergeld, Rente … MoneyPilot erinnert dich, wann Geld kommt. Fürs Budget zählt es erst, wenn es wirklich da ist.',
+    fields: () => [['name', 'Name', 'text'], ['cat', 'Einnahmeart', 'select', incTypeOpts()], ['amount', 'Betrag ungefähr (€)', 'money'],
+      ['interval', 'Wie oft?', 'select', [['1', 'monatlich'], ['3', 'vierteljährlich'], ['6', 'halbjährlich'], ['12', 'jährlich']]], ['first', 'Nächster Eingang (Datum)', 'date'], ['end', 'Endet am (optional)', 'date']],
+    line: r => [r.name, `${incLabel(r.cat)} · ${({ 1: 'monatlich', 3: 'vierteljährlich', 6: 'halbjährlich', 12: 'jährlich' })[r.interval] || ''}${r.end ? ' · bis ' + dDE(r.end) : ''}`, fm(r.amount)],
+    blank: () => ({ name: '', cat: 'Gehalt', amount: 0, interval: 1, first: C.now, end: '' }),
+  },
   debts: {
     title: 'Schulden', hint: 'Raten laufen über Umsätze mit passendem Bezug. Restschuld rechnet MoneyPilot.',
     fields: () => [['name', 'Name', 'text'], ['creditor', 'Gläubiger', 'text'], ['principal', 'Ursprüngliche Schuld (€)', 'money'], ['firstRate', 'Erste Rate', 'date'], ['rate', 'Monatliche Rate (€)', 'money']],
@@ -322,7 +378,10 @@ const trCats = () => S.categories.filter(c => c.type === 'transfer' && c.active 
 const outCats = () => S.categories.filter(c => c.type === 'out' && c.active !== false).map(c => c.name).concat(trCats());
 const inCats = () => S.categories.filter(c => c.type === 'in' && c.active !== false).map(c => c.name).concat(trCats());
 const allCats = () => S.categories.filter(c => c.active !== false).map(c => c.name);
-const refs = () => [...S.recurring.map(r => r.name), ...S.debts.map(d => d.name)].filter(Boolean).map(n => [n, n]);
+const refs = () => [...S.recurring.map(r => r.name), ...(S.incomes || []).map(r => r.name), ...S.debts.map(d => d.name)].filter(Boolean).map(n => [n, n]);
+const incLabel = cat => (MP.INCOME_TYPES.find(x => x[0] === cat) || [cat, '', cat])[2];
+// Einnahmearten: feste Reihenfolge zuerst, danach eigene Einnahme-Kategorien
+const incTypeOpts = () => { const own = S.categories.filter(c => c.type === 'in' && c.active !== false).map(c => c.name); return [...MP.INCOME_TYPES.filter(x => own.includes(x[0])).map(x => [x[0], `${x[1]} ${x[2]}`]), ...own.filter(n => !MP.INCOME_TYPES.some(x => x[0] === n)).map(n => [n, n])]; };
 
 function viewMore(sub) {
   if (sub && ENT[sub]) {
@@ -350,26 +409,26 @@ function viewMore(sub) {
   }
   if (sub === 'bank') {
     return `<a href="#mehr" class="small" style="color:var(--accInk);text-decoration:none">‹ Mehr</a><h1>Bankabruf & Sync</h1>
-    <div class="card"><p><b>In der Beta-Demo ausgeschaltet.</b></p><p class="small mut">Die fertige App kann Umsätze automatisch von der Bank holen und Geräte (PC ↔ iPhone) abgleichen. In dieser Demo wird nichts an einen Server gesendet. Zum Ausprobieren eigener Umsätze: <b>Import</b> mit einer CSV-Datei.</p></div>`;
+    <div class="card"><p><b>In der Beta ausgeschaltet.</b></p><p class="small mut">Die Beta sendet nichts an einen Server. Eigene Umsätze trägst du per Hand ein (+) oder lädst eine CSV-Datei aus deinem Online-Banking (<a href="#import">Import</a>). Automatischer Bankabruf und Geräteabgleich sind für später geplant.</p></div>`;
   }
   if (sub === 'daten') {
     return `<a href="#mehr" class="small" style="color:var(--accInk);text-decoration:none">‹ Mehr</a><h1>Daten</h1>
     <div class="card"><p><b>Deine Daten liegen nur auf diesem Gerät.</b> Sichere sie regelmäßig, z. B. einmal im Monat in iCloud Drive.</p>
       <div class="acts"><button class="btn" data-act="export">Backup speichern</button><label class="btn sec" style="text-align:center">Backup laden<input type="file" id="jsonFile" accept=".json,application/json" hidden></label></div></div>
-    <div class="card"><p><b>Beispieldaten wiederherstellen</b></p><p class="mut small">Setzt die Demo auf den Anfangszustand zurück.</p>
-      <div class="acts"><button class="btn sec" data-act="demoReset">Zurücksetzen</button></div></div>
-    <div class="card"><p><b>Leer starten</b></p><p class="mut small">Löscht die Beispieldaten, damit du die Einrichtung testen kannst. Kategorien und Regeln bleiben.</p>
+    <div class="card"><p><b>Beispieldaten</b></p><p class="mut small">Lädt die erfundenen Beispieldaten. Deine eigenen Einträge werden dabei ersetzt, also vorher ein Backup speichern.</p>
+      <div class="acts"><button class="btn sec" data-act="demoReset">Beispieldaten laden</button></div></div>
+    <div class="card"><p><b>Mit eigenem Kontostand neu starten</b></p><p class="mut small">Löscht alle Umsätze und Einträge. Kategorien und Regeln bleiben als Vorlage.</p>
       <div class="acts" id="resetActs"><button class="btn sec" data-act="resetAsk">Neu einrichten</button></div></div>`;
   }
-  const beta = `<a class="li" href="../feedback.html" style="border-color:var(--acc)"><span class="main"><span class="t">Beta-Feedback geben</span><span class="s">3 Minuten · hilft enorm</span></span><span aria-hidden="true">›</span></a><a class="li" href="../#testen"><span class="main"><span class="t">Test-Aufgaben</span><span class="s">Was du ausprobieren kannst</span></span><span aria-hidden="true">›</span></a>`;
-  const items = [['recurring', 'Fixkosten & Abos', `${S.recurring.length} Einträge`], ['goals', 'Sparziele', `${(S.goals || []).length} Ziele`], ['erfolge', 'Stimmung & Erfolge', 'Gefühl bei Käufen, Serien, Abzeichen'], ['debts', 'Schulden', `${S.debts.length} Einträge`], ['categories', 'Kategorien & Limits', `${S.categories.length} Kategorien`],
-    ['rules', 'Regeln', `${S.rules.length} Suchwörter`], ['einstellungen', 'Einstellungen', 'Startkontostand, Puffer'], ['bank', 'Bankabruf & Sync', 'In der Demo aus'], ['daten', 'Daten', 'Backup, neu starten']];
+  const beta = `<a class="li" href="../feedback.html" style="border-color:var(--acc)"><span class="main"><span class="t">Beta-Feedback geben</span><span class="s">3 Minuten · hilft enorm</span></span><span aria-hidden="true">›</span></a><a class="li" href="../#testen"><span class="main"><span class="t">Test-Aufgaben</span><span class="s">Was du ausprobieren kannst</span></span><span aria-hidden="true">›</span></a><a class="li" href="../bedingungen.html"><span class="main"><span class="t">Teilnahmebedingungen</span><span class="s">Was für die Beta gilt</span></span><span aria-hidden="true">›</span></a>`;
+  const items = [['recurring', 'Fixkosten & Abos', `${S.recurring.length} Einträge`], ['incomes', 'Regelmäßige Einnahmen', `${(S.incomes || []).length ? (S.incomes || []).length + ' Einträge' : 'Gehalt & Co. planen'}`], ['goals', 'Sparziele', `${(S.goals || []).length} Ziele`], ['erfolge', 'Stimmung & Erfolge', 'Gefühl bei Käufen, Serien, Abzeichen'], ['debts', 'Schulden', `${S.debts.length} Einträge`], ['categories', 'Kategorien & Limits', `${S.categories.length} Kategorien`],
+    ['rules', 'Regeln', `${S.rules.length} Suchwörter`], ['einstellungen', 'Einstellungen', 'Startkontostand, Puffer'], ['bank', 'Bankabruf & Sync', 'In der Beta aus'], ['daten', 'Daten', 'Backup, neu starten']];
   const last = C.months.slice(-4).reverse();
   return `<h1>Mehr</h1><div class="list">${beta}</div><div class="list">${items.map(([k, t, s]) => `<a class="li" href="#mehr/${k}"><span class="main"><span class="t">${t}</span><span class="s">${s}</span></span><span aria-hidden="true">›</span></a>`).join('')}</div>
   <h2>Monate im Überblick</h2>
   <div class="card scroll"><table class="prev"><tr><th>Monat</th><th>Ein</th><th>Aus</th><th>Ende</th></tr>${last.map(m => `<tr><td>${MONTHS[+m.month.slice(5, 7) - 1].slice(0, 3)}</td><td class="amt">${fm0(m.inc)}</td><td class="amt">${fm0(m.exp)}</td><td class="amt">${fm0(m.close)}</td></tr>`).join('')}</table>
   <p class="note">Vergangene Monate zeigen nur gebuchte Umsätze.</p></div>
-  <p class="note">MoneyPilot ${esc((window.MP_BETA || {}).version || 'Beta')} · fiktive Beispieldaten · nichts verlässt dieses Gerät · <a href="../impressum.html">Impressum</a> · <a href="../datenschutz.html">Datenschutz</a></p>`;
+  <p class="note">MoneyPilot ${esc(CFG.version || 'Beta')} · ${S.demo ? 'Beispieldaten' : 'deine Daten'} · nichts verlässt dieses Gerät · <a href="../impressum.html">Impressum</a> · <a href="../datenschutz.html">Datenschutz</a></p>`;
 }
 
 // ---------- Sheets (Formulare) ----------
@@ -394,9 +453,11 @@ function field([k, label, type, opts], val) {
 }
 
 function txSheet(t) {
-  const isNew = !t;
+  const isNew = !t || !t.id; // auch vorbefüllte neue Einträge (Kaufcheck, Merkliste, Gehalt buchen) sind neu
   t = t || { id: '', date: C.now, payee: '', purpose: '', amount: '', ownCat: '', ownRef: '', note: '' };
-  const SR = null; // Beta: Spracherkennung des Browsers aus (Chrome schickt Audio an Google). Diktieren über die Handy-Tastatur bleibt möglich.
+  let monthly = false;
+  const canRepeat = isNew && !t.ownRef;
+  const SR = null; // Beta: Browser-Spracherkennung aus (Chrome schickt Audio an Google). Diktieren über die Handy-Tastatur bleibt möglich.
   let sign = t.amount === '' ? -1 : (t.amount > 0 ? 1 : -1);
   const cl = t.id ? MP.classify(S, t) : null;
   const catOpts = sg => [['', cl ? `Auto: ${cl.cat}` : 'Automatisch'], ...(sg > 0 ? inCats() : outCats()).map(c => [c, c])];
@@ -408,14 +469,16 @@ function txSheet(t) {
     <p class="note" style="margin:-4px 0 10px">${SR ? 'Mikrofon antippen und sprechen.' : 'Tipp: Mikrofon auf der Tastatur antippen und sprechen.'} Betrag und Name werden ausgefüllt. „Gehalt 2500“ wird als Einnahme erkannt.</p>` : ''}
     <div class="seg"><button type="button" data-sign="-1" aria-pressed="${sg < 0}">Ausgabe</button><button type="button" data-sign="1" aria-pressed="${sg > 0}">Einnahme</button></div>
     <label class="f"><span>Betrag (€)</span><input name="amount" class="money-in" inputmode="decimal" placeholder="0,00" value="${t.amount === '' ? '' : esc(String(Math.abs(t.amount)).replace('.', ','))}" required></label>
-    <label class="f"><span>Wofür / bei wem?</span><input name="payee" value="${esc(t.payee)}" placeholder="z. B. REWE"></label>
+    <div class="f" id="incBox" ${sg > 0 ? '' : 'hidden'}><span>Was für eine Einnahme?</span><div class="incseg">${MP.INCOME_TYPES.filter(x => inCats().includes(x[0])).map(([c, i, l]) => `<button type="button" data-inc="${esc(c)}" aria-pressed="${t.ownCat === c}">${i} ${l}</button>`).join('')}</div></div>
+    <label class="f"><span id="payeeLbl">${sg > 0 ? 'Von wem?' : 'Wofür / bei wem?'}</span><input name="payee" value="${esc(t.payee)}" placeholder="${sg > 0 ? esc(payeeHint(t.ownCat)) : 'z. B. REWE'}"></label>
     ${t.purpose && !isNew ? `<p class="small mut">${esc(t.purpose)}</p>` : ''}
     <div class="grid2">
       ${field(['ownCat', 'Kategorie', 'select', catOpts(sg)], t.ownCat)}
       ${field(['date', 'Datum', 'date'], t.date)}
     </div>
     <p class="note warn" id="preStart" ${startDay && t.date < startDay ? '' : 'hidden'}>${preStartNote()}</p>
-    ${field(['ownRef', 'Bezug (Fixkosten/Rate)', 'select', [['', cl && cl.ref && !t.ownRef ? `Auto: ${cl.ref}` : 'keiner'], ...refs()]], t.ownRef)}
+    ${canRepeat ? `<div class="f" id="repBox" ${sg > 0 ? '' : 'hidden'}><span>Kommt das regelmäßig?</span><div class="seg" style="margin:0"><button type="button" data-rep="0" aria-pressed="true">Einmalig</button><button type="button" data-rep="1" aria-pressed="false">Jeden Monat</button></div><small class="mut" id="repNote" hidden>Wird unter Mehr → Regelmäßige Einnahmen gespeichert. MoneyPilot zeigt dir dann jeden Monat, wann das Geld kommt.</small></div>` : ''}
+    ${field(['ownRef', 'Bezug (Fixkosten, Rate, Einnahme)', 'select', [['', cl && cl.ref && !t.ownRef ? `Auto: ${cl.ref}` : 'keiner'], ...refs()]], t.ownRef)}
     ${field(['note', 'Notiz', 'text'], t.note)}
     <div class="f" id="moodBox" ${sg < 0 ? '' : 'hidden'}><span>Wie fühlt sich der Kauf an? (optional)</span><div class="moodseg">${MOODS.map(([k, i, l]) => `<button type="button" data-mood="${k}" aria-pressed="${t.mood === k}">${i} ${l}</button>`).join('')}</div></div>
     <div class="acts">${isNew ? '' : '<button type="button" class="btn dang" data-del>Löschen</button>'}<button class="btn">${isNew ? 'Eintragen' : 'Speichern'}</button></div>
@@ -431,8 +494,27 @@ function txSheet(t) {
       sel.innerHTML = opts.map(([a, b]) => `<option value="${esc(a)}">${esc(b)}</option>`).join('');
       sel.value = opts.some(([a]) => a === keep) ? keep : '';
       root.querySelector('#moodBox').hidden = sign > 0;
+      root.querySelector('#incBox').hidden = sign < 0;
+      const rb = root.querySelector('#repBox'); if (rb) rb.hidden = sign < 0;
+      root.querySelector('#payeeLbl').textContent = sign > 0 ? 'Von wem?' : 'Wofür / bei wem?';
+      root.querySelector('input[name=payee]').placeholder = sign > 0 ? payeeHint(sel.value) : 'z. B. REWE';
       if (sign > 0) t.mood = '';
+      syncInc();
     };
+    // Einnahmeart antippen = Kategorie setzen (Auswahlfeld bleibt für eigene Kategorien)
+    const syncInc = () => {
+      const v = root.querySelector('select[name=ownCat]').value;
+      root.querySelectorAll('[data-inc]').forEach(x => x.setAttribute('aria-pressed', String(sign > 0 && x.dataset.inc === v)));
+      if (sign > 0) root.querySelector('input[name=payee]').placeholder = payeeHint(v);
+    };
+    const setInc = c => { const sel = root.querySelector('select[name=ownCat]'); if ([...sel.options].some(o => o.value === c)) { sel.value = c; syncInc(); } };
+    root.querySelectorAll('[data-inc]').forEach(b => b.onclick = () => setInc(b.dataset.inc));
+    root.querySelector('select[name=ownCat]').addEventListener('change', syncInc);
+    root.querySelectorAll('[data-rep]').forEach(b => b.onclick = () => {
+      monthly = b.dataset.rep === '1';
+      root.querySelectorAll('[data-rep]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.rep === b.dataset.rep)));
+      root.querySelector('#repNote').hidden = !monthly;
+    });
     root.querySelectorAll('[data-sign]').forEach(b => b.onclick = () => setSign(+b.dataset.sign));
     const dateIn = root.querySelector('input[name=date]');
     dateIn.oninput = dateIn.onchange = () => { root.querySelector('#preStart').hidden = !(startDay && dateIn.value && dateIn.value < startDay); };
@@ -449,6 +531,8 @@ function txSheet(t) {
         if (p.payee) f.payee.value = p.payee;
         // Nur bei eindeutigem Wort umschalten (z. B. „Gehalt“ → Einnahme, „bezahlt“ → Ausgabe), sonst gilt die gewählte Art
         if (p.explicit) setSign(p.explicit);
+        const ic = MP.incomeCatFor(quick.value);
+        if (sign > 0 && ic) setInc(ic);
       };
     const mic = root.querySelector('#micBtn');
       if (mic) mic.onclick = () => {
@@ -469,8 +553,17 @@ function txSheet(t) {
       if (!a) { toast('Bitte einen Betrag eingeben.'); return; }
       const rec = { ...(isNew ? {} : t), id: t.id || MP.uid(), date: f.date || C.now, payee: f.payee.trim(), purpose: t.purpose || '', amount: MP.round2(a * sign), ownCat: f.ownCat, ownRef: f.ownRef, note: f.note.trim(), mood: sign < 0 ? (t.mood || '') : '', mt: Date.now() };
       delete rec.quick;
+      let planMsg = '';
+      if (canRepeat && monthly && sign > 0) {
+        // Regelmäßige Einnahme anlegen (oder vorhandene gleichen Namens nutzen) und diesen Eingang damit verknüpfen
+        const cat = rec.ownCat || MP.classify(S, rec).cat;
+        const name = rec.payee ? `${incLabel(cat)} · ${rec.payee}` : incLabel(cat);
+        if (!S.incomes.some(x => x.name === name)) S.incomes.push({ id: MP.uid(), name, cat, amount: a, interval: 1, first: rec.date, end: '', mt: Date.now() });
+        rec.ownRef = name;
+        planMsg = ' · kommt jetzt jeden Monat';
+      }
       if (isNew) S.tx.push(rec); else S.tx[S.tx.findIndex(x => x.id === t.id)] = rec;
-      closeSheet(); refresh(); toast(startDay && rec.date < startDay ? 'Gespeichert, zählt aber nicht: liegt vor dem Stichtag' : (isNew ? 'Eingetragen ✓' : 'Gespeichert ✓'));
+      closeSheet(); refresh(); toast(startDay && rec.date < startDay ? 'Gespeichert, zählt aber nicht: liegt vor dem Stichtag' : (isNew ? 'Eingetragen ✓' : 'Gespeichert ✓') + planMsg);
     };
     const del = root.querySelector('[data-del]');
     if (del) del.onclick = () => {
@@ -480,6 +573,8 @@ function txSheet(t) {
   };
   openSheet(html(sign), bindForm);
 }
+
+function payeeHint(cat) { return (MP.INCOME_TYPES.find(x => x[0] === cat) || MP.INCOME_TYPES[0])[3]; }
 
 function entSheet(kind, idx, preset) {
   const E = ENT[kind]; const isNew = idx < 0;
@@ -501,11 +596,11 @@ function entSheet(kind, idx, preset) {
       const nameKey = kind === 'rules' ? 'word' : 'name';
       if (!out[nameKey]) { toast('Bitte einen Namen eingeben.'); return; }
       if (kind !== 'rules' && kind !== 'categories') { if (!out.id) out.id = MP.uid(); out.mt = Date.now(); }
-      if (!isNew && obj.name && out.name !== obj.name && (kind === 'recurring' || kind === 'debts')) {
+      if (!isNew && obj.name && out.name !== obj.name && (kind === 'recurring' || kind === 'debts' || kind === 'incomes')) {
         S.rules.forEach(r => { if (r.ref === obj.name) r.ref = out.name; }); S.tx.forEach(t => { if (t.ownRef === obj.name) t.ownRef = out.name; });
       }
       if (!isNew && kind === 'categories' && out.name !== obj.name) {
-        S.rules.forEach(r => { if (r.cat === obj.name) r.cat = out.name; }); S.tx.forEach(t => { if (t.ownCat === obj.name) t.ownCat = out.name; }); S.recurring.forEach(r => { if (r.cat === obj.name) r.cat = out.name; });
+        S.rules.forEach(r => { if (r.cat === obj.name) r.cat = out.name; }); S.tx.forEach(t => { if (t.ownCat === obj.name) t.ownCat = out.name; }); S.recurring.forEach(r => { if (r.cat === obj.name) r.cat = out.name; }); (S.incomes || []).forEach(r => { if (r.cat === obj.name) r.cat = out.name; });
       }
       if (isNew) S[kind].push(out); else S[kind][idx] = out;
       closeSheet(); location.hash = '#mehr/' + kind; refresh(); toast('Gespeichert ✓');
@@ -538,16 +633,27 @@ function bind(v, sub) {
   view.onclick = e => {
     const el = e.target.closest('[data-act]'); if (!el) return;
     const a = el.dataset.act, arg = el.dataset.arg;
-    if (el.tagName === 'A' && ['aboNew', 'wishOpen'].includes(a)) e.preventDefault();
+    if (el.tagName === 'A' && ['aboNew', 'wishOpen', 'incBook'].includes(a)) e.preventDefault();
     if (a === 'txEdit') txSheet(S.tx.find(t => t.id === arg));
     if (a === 'mPrev' || a === 'mNext') { ui.month = MP.addMonths(ui.month || C.cur, a === 'mPrev' ? -1 : 1); route(); }
     if (a === 'filter') { ui.filter = arg; if (location.hash !== '#umsaetze') location.hash = '#umsaetze'; else route(); }
     if (a === 'entEdit') { const [k, i] = arg.split('|'); entSheet(k, +i); }
     if (a === 'entNew') entSheet(arg, -1);
+    if (a === 'incBook') { const inc = (S.incomes || []).find(x => x.name === arg); if (inc) txSheet({ id: '', date: C.now, payee: inc.name, purpose: '', amount: +inc.amount || '', ownCat: inc.cat, ownRef: inc.name, note: '' }); }
     if (a === 'aboNew') { const [p, amt] = arg.split('|'); location.hash = '#mehr/recurring'; setTimeout(() => entSheet('recurring', -1, { name: p, type: 'Abo', cat: 'Streaming & Abos', amount: +amt }), 50); }
     if (a === 'wishOpen') wishSheet(arg);
     if (a === 'wish') { const what = ''; S.wishlist.push({ id: MP.uid(), what: what || 'Kauf', price: num(ui.price), ts: Date.now() }); ui.price = ''; refresh(); toast('Gemerkt. Morgen entscheidest du.'); }
     if (a === 'bought') { const p = num(ui.price); ui.price = ''; txSheet({ id: '', date: C.now, payee: '', purpose: '', amount: -p, ownCat: '', ownRef: '', note: '' }); }
+    if (a === 'bankGo') {
+      el.disabled = true;
+      api('start', { bank: arg, country: 'DE', redirect: location.origin + location.pathname })
+        .then(d => { location.href = d.url; }).catch(err => { el.disabled = false; toast(err.message); });
+    }
+    if (a === 'bankOff') {
+      if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = 'Sicher?'; return; }
+      api('disconnect', { bank: arg }).then(() => syncStatus(true)).then(() => { route(); toast('Getrennt'); }).catch(err => toast(err.message));
+    }
+    if (a === 'syncNow') { el.disabled = true; el.textContent = 'Rufe ab …'; api('run', {}).then(() => pull(true)).then(n => { toast(n ? `${n} neue Umsätze ✓` : 'Nichts Neues'); }).catch(err => toast(err.message)).finally(() => route()); }
     if (a === 'calmOn') { S.settings.calm = true; ui.showAll = false; refresh(); toast('Ruhig-Modus an. Nur noch das Wichtigste.'); }
     if (a === 'calmOff') { S.settings.calm = false; ui.showAll = false; refresh(); }
     if (a === 'showAll') { ui.showAll = true; route(); }
@@ -570,7 +676,10 @@ function bind(v, sub) {
     }
     if (a === 'resetAsk') { $('#resetActs').innerHTML = '<button class="btn dang" data-act="reset">Ja, alles löschen</button><button class="btn sec" data-act="resetNo">Abbrechen</button>'; }
     if (a === 'resetNo') route();
-    if (a === 'demoReset') { S = demoData(); refresh(); location.hash = '#heute'; toast('Beispieldaten wiederhergestellt ✓'); return; }
+    if (a === 'demoReset') { S = { ...demoData(), ...betaKeep() }; refresh(); location.hash = '#heute'; toast('Beispieldaten geladen ✓'); return; }
+    if (a === 'betaOwn') { setupSheet(); return; }
+    if (a === 'fbGo') { S.fbDone = true; save(); }
+    if (a === 'fbLater') { S.fbLater = Date.now() + 3 * 864e5; refresh(); return; }
     if (a === 'reset') { setupSheet(); return; }
   };
   if (v === 'heute' || !VIEWS[v]) {
@@ -608,9 +717,22 @@ function bind(v, sub) {
       S.corrections.push({ id: MP.uid(), month: C.now, amount: diff, note: 'Abgleich Kontostand' }); refresh(); toast(`Korrektur ${fm(diff)} gebucht`);
     };
   }
+  if (v === 'mehr' && sub === 'bank') {
+    if ($('#tokForm')) $('#tokForm').onsubmit = async e => { e.preventDefault(); S.sync = { ...(S.sync || {}), token: new FormData(e.target).get('token').trim() }; saveLocal(); await syncStatus(true); await pollCloud(true); route(); toast('Gespeichert ✓'); };
+    const q = $('#bankQ');
+    if (q) q.oninput = async () => {
+      const term = q.value.trim().toLowerCase(); const box = $('#bankList');
+      if (term.length < 2) { box.textContent = 'Tippe einen Namen ein.'; return; }
+      try {
+        if (!ui.banks) { box.textContent = 'Lade Bankliste …'; ui.banks = (await api('banks', { country: 'DE' })).banks; }
+        const hits = ui.banks.filter(b => b.name.toLowerCase().includes(term)).slice(0, 12);
+        box.innerHTML = hits.length ? `<div class="list" style="margin:0">${hits.map(b => `<button class="li" data-act="bankGo" data-arg="${esc(b.name)}"><span class="main"><span class="t">${esc(b.name)}</span><span class="s">Freigabe bis ${b.maxDays || '?'} Tage</span></span><span aria-hidden="true">›</span></button>`).join('')}</div>` : 'Keine Bank gefunden. Anderen Namen versuchen.';
+      } catch (err) { box.textContent = err.message; }
+    };
+  }
   if (v === 'mehr' && sub === 'daten') {
     $('#jsonFile').onchange = async e => {
-      try { const d = JSON.parse(await e.target.files[0].text()); if (!d.tx || !d.settings) throw 0; S = { ...MP.emptyState(), ...MP.sharedPart(d), resetAt: Date.now() }; S.demo = false; refresh(); pushNow(true); toast('Backup geladen ✓'); }
+      try { const d = JSON.parse(await e.target.files[0].text()); if (!d.tx || !d.settings) throw 0; S = { ...MP.emptyState(), ...MP.sharedPart(d), ...betaKeep(), resetAt: Date.now() }; S.demo = false; refresh(); pushNow(true); toast('Backup geladen ✓'); }
       catch (err) { toast('Das ist kein MoneyPilot-Backup.'); }
     };
   }
@@ -618,24 +740,31 @@ function bind(v, sub) {
 $('#addBtn').onclick = () => txSheet(null);
 
 // ---------- Beta: kein Server, kein Bankabruf, kein Gerätesync (bewusst nicht enthalten) ----------
-async function boot() {
-  if (S.betaIntro) {
-    openSheet(`<h2>Willkommen zur MoneyPilot-Beta 👋</h2>
-    <p>Schön, dass du testest! Hier siehst du MoneyPilot mit <b>erfundenen Beispieldaten</b>.</p>
-    <ul class="small"><li><b>Heute:</b> Tagesbudget und Kaufcheck ausprobieren.</li><li><b>+</b> Ausgabe eintragen, <b>Umsätze</b> durchsehen.</li><li><b>Mehr:</b> Fixkosten, Sparziele, Schulden.</li></ul>
-    <p class="small mut">Alles bleibt nur in deinem Browser. Deine Eingaben werden nicht gesendet. Bitte keine echten Bank- oder Zugangsdaten eingeben. Bankabruf und Gerätesync sind in der Demo aus.</p>
-    <p class="small">Danach freuen wir uns über dein Feedback: Mehr → <b>Beta-Feedback geben</b>.</p>
-    <button class="btn full" data-w="ok">Los geht's</button>`, root => { root.querySelector('[data-w=ok]').onclick = () => { S.betaIntro = false; saveLocal(); closeSheet(); }; });
-  }
-}
+async function api() { throw new Error('In der Beta nicht verfügbar.'); }
+async function syncStatus() { }
+async function pull() { return 0; }
+function schedulePush() { }
+async function pushNow() { }
+async function pollCloud() { return false; }
+function syncInfoText() { return 'In der Beta aus.'; }
+async function boot() { if (!S.welcome && !S.betaOk) welcome(); }
 
 // ---------- Ersteinrichtung ----------
 function welcome() {
-  openSheet(`<h2>Willkommen bei MoneyPilot 👋</h2>
+  const fresh = !!S.welcome;
+  openSheet(`<h2>Willkommen zur MoneyPilot-Beta 👋</h2>
     <p>Dein Geld auf einen Blick, ohne Tabellen:</p>
     <ul class="small"><li><b>Tagesbudget:</b> so viel kannst du heute ausgeben.</li><li><b>Kaufcheck:</b> Ja, Knapp oder Nein in Sekunden.</li><li><b>Zu erledigen:</b> nur das, was wirklich ansteht.</li></ul>
-    <div class="acts" style="flex-direction:column"><button class="btn" data-w="setup">Neu einrichten</button></div>`, root => {
-    root.querySelector('[data-w=setup]').onclick = () => setupSheet();
+    <div class="card small"><b>Kurz vorab:</b> Kostenlose Testversion, Fehler sind möglich. Alles bleibt nur in diesem Browser, nichts wird gesendet. Kein Bankabruf: Du trägst selbst ein. Gib keine Passwörter, PINs oder TANs ein. Keine Finanz- oder Therapieberatung.</div>
+    <label class="chk"><input type="checkbox" id="betaOk"> <span>Ich habe die <a href="../bedingungen.html">Teilnahmebedingungen</a> und den <a href="../datenschutz.html">Datenschutzhinweis</a> gelesen und bin einverstanden.</span></label>
+    <div class="acts" style="flex-direction:column">${fresh ? '<button class="btn" data-w="demo" disabled>Erst mit Beispieldaten umschauen</button><button class="btn sec" data-w="setup" disabled>Mit eigenem Kontostand starten</button>' : '<button class="btn" data-w="ok" disabled>Weiter</button>'}</div>`, root => {
+    const ok = root.querySelector('#betaOk'); const bs = root.querySelectorAll('[data-w]');
+    ok.onchange = () => bs.forEach(b => { b.disabled = !ok.checked; });
+    const accept = () => { S.betaOk = true; S.betaSince = S.betaSince || Date.now(); };
+    if (fresh) {
+      root.querySelector('[data-w=demo]').onclick = () => { accept(); S = { ...demoData(), ...betaKeep() }; saveLocal(); closeSheet(); location.hash = '#heute'; route(); };
+      root.querySelector('[data-w=setup]').onclick = () => { accept(); setupSheet(); };
+    } else root.querySelector('[data-w=ok]').onclick = () => { accept(); saveLocal(); closeSheet(); };
   });
 }
 function setupSheet() {
@@ -647,8 +776,8 @@ function setupSheet() {
     </form>`, root => {
     root.querySelector('#setupForm').onsubmit = e => {
       e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
-      const keep = { categories: S.categories, rules: S.rules, goals: S.goals || [], };
-      S = { ...MP.emptyState(), ...keep, demo: true, resetAt: Date.now() };
+      const keep = S.demo ? {} : { categories: S.categories, rules: S.rules, goals: S.goals || [] };
+      S = { ...MP.emptyState(), ...keep, ...betaKeep(), resetAt: Date.now() };
       S.settings = { startBalance: num(f.bal), startDate: MP.localToday(), buffer: num(f.buf), testDate: '' };
       save(); closeSheet(); ui.month = null; location.hash = '#heute'; route();
       toast('Fertig! Tipp: Fixkosten unter Mehr eintragen.');

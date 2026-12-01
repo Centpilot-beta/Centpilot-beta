@@ -1,5 +1,12 @@
 # Änderungen
 
+## Beta 1.6 – 02.12.2026
+- Neues Design nach ADHS-Regeln: „Heute“ mit 3 Kacheln (Zu erledigen, Ausblick, Abos), Rest unter „Mehr anzeigen“
+- Zu erledigen zeigt die 3 wichtigsten Punkte, Rest ausklappbar
+- Ausblick: Datum am tiefsten Punkt, Erklärung unter „Wie rechnet das?“
+- Mehr: Kacheln zuerst, Beta-Feedback als eigene Kachel
+- Lesbarkeit: Text mindestens 14 px, dunkleres Grün, Tippflächen mindestens 44 px
+
 ## Beta 1.5 – 02.12.2026
 - Neuer Name: **CentPilot** (vorher MoneyPilot)
 - Neues Logo: „C“ als Münzring mit Papierflieger (App-Symbol, Browser-Symbol, Kopfzeilen)

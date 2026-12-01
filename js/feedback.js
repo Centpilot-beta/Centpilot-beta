@@ -10,12 +10,12 @@
     const d = new FormData(e.target);
     const lines = Object.keys(LABELS).map(k => { const v = String(d.get(k) || '').trim(); return v ? `${LABELS[k]}: ${v}` : null; }).filter(Boolean);
     if (!lines.length) { alertBox(); return; }
-    text = `MoneyPilot Beta-Feedback\nVersion: ${cfg.version || '-'}\n\n` + lines.join('\n');
+    text = `CentPilot Beta-Feedback\nVersion: ${cfg.version || '-'}\n\n` + lines.join('\n');
     $('#out').textContent = text;
     const mail = $('#mail');
     if (cfg.feedbackEmail) {
       mail.hidden = false;
-      mail.href = `mailto:${encodeURIComponent(cfg.feedbackEmail)}?subject=${encodeURIComponent('MoneyPilot Beta-Feedback')}&body=${encodeURIComponent(text)}`;
+      mail.href = `mailto:${encodeURIComponent(cfg.feedbackEmail)}?subject=${encodeURIComponent('CentPilot Beta-Feedback')}&body=${encodeURIComponent(text)}`;
       $('#sendInfo').textContent = `Tippe auf „Per E-Mail senden“. Dein Mailprogramm öffnet sich mit dem fertigen Text an ${cfg.feedbackEmail}. Klappt das nicht, kopiere den Text und schick ihn an diese Adresse.`;
     } else {
       $('#sendInfo').textContent = 'Kopiere den Text und schick ihn an die Person, die dich zum Test eingeladen hat (z. B. per WhatsApp oder E-Mail).';

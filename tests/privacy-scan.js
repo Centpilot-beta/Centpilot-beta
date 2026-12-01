@@ -10,7 +10,7 @@ const TEXT = /\.(html|js|css|json|webmanifest|md|csv|txt)$/i;
 // Externe Adressen, die nur als normale Links im Text vorkommen dürfen (kein Laden von Inhalten)
 const ALLOWED_URLS = [
   'https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement',
-  'https://mrtdog1919.github.io/moneypilot-beta/',
+  'https://centpilot-beta.github.io/Centpilot-beta/',
   'http://www.w3.org/2000/svg',
 ];
 

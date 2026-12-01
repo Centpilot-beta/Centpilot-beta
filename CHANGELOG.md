@@ -1,5 +1,10 @@
 # Änderungen
 
+## Beta 1.5 – 02.12.2026
+- Neuer Name: **CentPilot** (vorher MoneyPilot)
+- Neues Logo: „C“ als Münzring mit Papierflieger (App-Symbol, Browser-Symbol, Kopfzeilen)
+- Neue Adresse: https://centpilot-beta.github.io/Centpilot-beta/
+
 ## Beta 1.4 – 01.12.2026
 - App auf Stand Live v0.10.0
 - Neuer Tab „Ausblick“: Abbuchungen und Einnahmen der nächsten 30 Tage, geschätzter Kontostand, tiefster Stand

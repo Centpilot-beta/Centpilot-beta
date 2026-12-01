@@ -80,3 +80,9 @@ textarea{min-height:88px;resize:vertical}
 .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
 .ok{color:#1a8a47;font-weight:600}
 @media (max-width:820px){.hero-grid{grid-template-columns:minmax(0,1fr)}.phone{width:min(100%,250px)}.grid3{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:minmax(0,1fr)}.cols{grid-template-columns:minmax(0,1fr)}}
+
+/* Feedback: freiwillige Fragen eingeklappt */
+.morefb{margin:0 0 18px;border:1px solid var(--line, #dde3ea);border-radius:14px;padding:0 14px}
+.morefb>summary{cursor:pointer;padding:14px 0;font-weight:650}
+.morefb>summary small{font-weight:400;opacity:.7}
+.morefb fieldset{border:0;padding:0;margin:0 0 8px}

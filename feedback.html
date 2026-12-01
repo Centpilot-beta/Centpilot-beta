@@ -15,52 +15,46 @@
 <header class="bar"><div class="wrap"><a href="./" style="display:flex;align-items:center;gap:10px"><span class="logo" aria-hidden="true"></span><b>MoneyPilot</b></a><span class="pill">Beta-Feedback</span></div></header>
 <main class="wrap page">
   <h1>Dein Feedback</h1>
-  <p class="lead" style="margin-bottom:18px">Dauert etwa 3 Minuten. Alle Fragen sind freiwillig. Bitte keine echten Kontodaten oder Gesundheitsangaben eintragen.</p>
+  <p class="lead" style="margin-bottom:18px">4 kurze Fragen, etwa 1 Minute. Mehr nur, wenn du magst. Bitte keine echten Kontodaten oder Gesundheitsangaben eintragen.</p>
 
   <form id="fb" novalidate>
     <fieldset>
-      <legend>Erster Eindruck</legend>
-      <div class="q"><span class="ql">Wie schnell hast du verstanden, wie viel du heute ausgeben kannst?</span>
+      <legend>Die 4 wichtigsten Fragen</legend>
+      <div class="q"><span class="ql">1. Wie schnell hast du verstanden, wie viel du heute ausgeben kannst?</span>
         <div class="scale" data-name="verstaendlich">
           <label><input type="radio" name="verstaendlich" value="sofort">Sofort</label>
           <label><input type="radio" name="verstaendlich" value="nach kurzem Überlegen">Nach kurzem Überlegen</label>
           <label><input type="radio" name="verstaendlich" value="gar nicht">Gar nicht</label>
         </div></div>
-      <div class="q"><span class="ql">Wie gefällt dir die App insgesamt? (1 = gar nicht, 5 = sehr)</span>
+      <div class="q"><span class="ql">2. Wie gefällt dir die App insgesamt? (1 = gar nicht, 5 = sehr)</span>
         <div class="scale">
           <label><input type="radio" name="gesamt" value="1">1</label><label><input type="radio" name="gesamt" value="2">2</label><label><input type="radio" name="gesamt" value="3">3</label><label><input type="radio" name="gesamt" value="4">4</label><label><input type="radio" name="gesamt" value="5">5</label>
         </div></div>
-      <div class="q"><label for="nuetzlich">Was war für dich am nützlichsten?</label>
-        <select id="nuetzlich" name="nuetzlich"><option value="">Bitte wählen</option><option>Tagesbudget</option><option>Kaufcheck</option><option>Zu erledigen</option><option>Fixkosten &amp; Abos</option><option>Sparziele</option><option>Stimmung &amp; Abzeichen</option><option>CSV-Import</option></select></div>
-    </fieldset>
-
-    <fieldset>
-      <legend>Was hakt?</legend>
-      <div class="q"><label for="verwirrend">Was war unklar oder verwirrend?</label><textarea id="verwirrend" name="verwirrend" placeholder="z. B. Ich wusste nicht, was „Puffer“ bedeutet."></textarea></div>
-      <div class="q"><label for="fehler">Hast du einen Fehler gefunden? Wo und was ist passiert?</label><textarea id="fehler" name="fehler" placeholder="z. B. Beim Speichern einer Ausgabe passiert nichts."></textarea></div>
-      <div class="q"><label for="fehlt">Was fehlt dir, damit du MoneyPilot wirklich nutzt?</label><textarea id="fehlt" name="fehlt"></textarea></div>
-    </fieldset>
-
-    <fieldset>
-      <legend>Würdest du es nutzen?</legend>
-      <div class="q"><span class="ql">Würdest du MoneyPilot mit deinen echten Finanzen nutzen?</span>
+      <div class="q"><label for="verwirrend">3. Was war unklar, hat genervt oder nicht geklappt?</label><textarea id="verwirrend" name="verwirrend" placeholder="Ein Stichwort reicht, z. B. „Puffer verstehe ich nicht“."></textarea></div>
+      <div class="q"><span class="ql">4. Würdest du MoneyPilot mit deinen echten Finanzen nutzen?</span>
         <div class="scale"><label><input type="radio" name="nutzen" value="ja">Ja</label><label><input type="radio" name="nutzen" value="vielleicht">Vielleicht</label><label><input type="radio" name="nutzen" value="nein">Nein</label></div></div>
-      <div class="q"><span class="ql">Wie wichtig wäre dir, dass Umsätze automatisch von der Bank kommen?</span>
-        <div class="scale"><label><input type="radio" name="bankabruf" value="Muss sein">Muss sein</label><label><input type="radio" name="bankabruf" value="Schön, aber nicht nötig">Schön, aber nicht nötig</label><label><input type="radio" name="bankabruf" value="Nicht wichtig">Nicht wichtig</label></div></div>
-      <div class="q"><label for="preis">Was wäre dir die fertige App wert?</label>
-        <select id="preis" name="preis"><option value="">Bitte wählen</option><option>Nur kostenlos</option><option>Einmalig bis 10 €</option><option>Einmalig 10 bis 30 €</option><option>Abo bis 2 € im Monat</option><option>Abo 2 bis 5 € im Monat (mit Bankabruf)</option><option>Mehr als 5 € im Monat</option></select></div>
-      <div class="q"><span class="ql">Wie wahrscheinlich empfiehlst du MoneyPilot weiter? (0 = nie, 10 = sicher)</span>
-        <div class="scale" id="nps"></div></div>
-      <div class="q"><span class="ql">Fällt es dir im Alltag schwer, den Überblick über dein Geld zu behalten?</span>
-        <div class="scale"><label><input type="radio" name="ueberblick" value="oft">Oft</label><label><input type="radio" name="ueberblick" value="manchmal">Manchmal</label><label><input type="radio" name="ueberblick" value="selten">Selten</label></div></div>
     </fieldset>
 
-    <fieldset>
-      <legend>Zum Schluss</legend>
-      <div class="q"><label for="geraet">Womit hast du getestet?</label>
-        <select id="geraet" name="geraet"><option value="">Bitte wählen</option><option>iPhone</option><option>Android-Handy</option><option>Tablet</option><option>PC oder Mac</option></select></div>
-      <div class="q"><label for="sonst">Sonst noch etwas?</label><textarea id="sonst" name="sonst"></textarea></div>
-    </fieldset>
+    <details class="morefb">
+      <summary>Ich hab noch mehr zu sagen <small>(freiwillig, 9 Fragen)</small></summary>
+      <fieldset>
+        <div class="q"><label for="nuetzlich">Was war für dich am nützlichsten?</label>
+          <select id="nuetzlich" name="nuetzlich"><option value="">Bitte wählen</option><option>Tagesbudget</option><option>Kaufcheck</option><option>Zu erledigen</option><option>Fixkosten &amp; Abos</option><option>Sparziele</option><option>Stimmung &amp; Abzeichen</option><option>CSV-Import</option></select></div>
+        <div class="q"><label for="fehler">Hast du einen Fehler gefunden? Wo und was ist passiert?</label><textarea id="fehler" name="fehler" placeholder="z. B. Beim Speichern einer Ausgabe passiert nichts."></textarea></div>
+        <div class="q"><label for="fehlt">Was fehlt dir, damit du MoneyPilot wirklich nutzt?</label><textarea id="fehlt" name="fehlt"></textarea></div>
+        <div class="q"><span class="ql">Wie wichtig wäre dir, dass Umsätze automatisch von der Bank kommen?</span>
+          <div class="scale"><label><input type="radio" name="bankabruf" value="Muss sein">Muss sein</label><label><input type="radio" name="bankabruf" value="Schön, aber nicht nötig">Schön, aber nicht nötig</label><label><input type="radio" name="bankabruf" value="Nicht wichtig">Nicht wichtig</label></div></div>
+        <div class="q"><label for="preis">Was wäre dir die fertige App wert?</label>
+          <select id="preis" name="preis"><option value="">Bitte wählen</option><option>Nur kostenlos</option><option>Einmalig bis 10 €</option><option>Einmalig 10 bis 30 €</option><option>Abo bis 2 € im Monat</option><option>Abo 2 bis 5 € im Monat (mit Bankabruf)</option><option>Mehr als 5 € im Monat</option></select></div>
+        <div class="q"><span class="ql">Wie wahrscheinlich empfiehlst du MoneyPilot weiter? (0 = nie, 10 = sicher)</span>
+          <div class="scale" id="nps"></div></div>
+        <div class="q"><span class="ql">Fällt es dir im Alltag schwer, den Überblick über dein Geld zu behalten?</span>
+          <div class="scale"><label><input type="radio" name="ueberblick" value="oft">Oft</label><label><input type="radio" name="ueberblick" value="manchmal">Manchmal</label><label><input type="radio" name="ueberblick" value="selten">Selten</label></div></div>
+        <div class="q"><label for="geraet">Womit hast du getestet?</label>
+          <select id="geraet" name="geraet"><option value="">Bitte wählen</option><option>iPhone</option><option>Android-Handy</option><option>Tablet</option><option>PC oder Mac</option></select></div>
+        <div class="q"><label for="sonst">Sonst noch etwas?</label><textarea id="sonst" name="sonst"></textarea></div>
+      </fieldset>
+    </details>
 
     <button class="btn" type="submit">Feedback fertigstellen</button>
   </form>

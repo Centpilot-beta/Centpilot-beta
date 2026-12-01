@@ -31,21 +31,24 @@ function demoData() {
   const s = MP.demoState(); const today = MP.localToday();
   const [ty, tm] = today.split('-').map(Number); const k = (ty - 2026) * 12 + (tm - 11);
   const sh = d => d ? MP.addMonths(d, k) : d;
-  s.settings.startDate = sh(s.settings.startDate); s.settings.testDate = '';
+  s.settings.startDate = sh(s.settings.startDate);
+  // Beispieltag: frühestens der 15. des Monats, damit die Demo nicht am Monatsanfang „rot“ startet (Gehalt kommt am 2.)
+  const demoDay = today.slice(8) < '15' ? today.slice(0, 8) + '15' : today; s.settings.testDate = demoDay;
   (s.recurring || []).forEach(r => { r.first = sh(r.first); r.cancelled = sh(r.cancelled); });
   (s.incomes || []).forEach(r => { r.first = sh(r.first); r.end = sh(r.end); });
   (s.debts || []).forEach(d => { d.firstRate = sh(d.firstRate); });
-  s.tx.forEach(t => { t.date = sh(t.date); }); s.tx = s.tx.filter(t => t.date <= today);
+  s.tx.forEach(t => { t.date = sh(t.date); }); s.tx = s.tx.filter(t => t.date <= demoDay);
   s.demo = true; return s;
 }
 const betaKeep = () => ({ betaOk: S.betaOk, betaSince: S.betaSince || Date.now(), fbDone: S.fbDone, fbLater: S.fbLater });`, 'Beispieldaten');
+js = rep(js, "S.settings.testDate = '';\n", "if (!S.demo) S.settings.testDate = ''; // Beta: Beispieltag der Demo behalten\n", 'Beispieltag');
 js = rep(js, "if (S.demo) { const tok = S.sync && S.sync.token; S = MP.emptyState(); S.welcome = true; if (tok) S.sync = { token: tok }; saveLocal(); }",
   "delete S.sync; delete S.syncStatus;", 'Kein Sync');
 // Kopfzeile + Hinweise auf "Heute"
 js = rep(js, "$('#view').innerHTML = fn(sub);", "$('#view').innerHTML = ((VIEWS[v] ? v : 'heute') === 'heute' ? betaBanner() : '') + fn(sub);", 'Banner');
 js = rep(js, "function refresh() {", `function betaBanner() {
   if (S.welcome) return '';
-  if (S.demo) return '<div class="card beta-note"><b>Du siehst erfundene Beispieldaten.</b> <span class="small">Probier ruhig alles aus.</span><div class="acts"><button class="btn" data-act="betaOwn">Mit eigenem Kontostand starten</button></div></div>';
+  if (S.demo) return '<div class="card beta-note"><b>Du siehst erfundene Beispieldaten.</b> <span class="small">Probier ruhig alles aus.' + (S.settings.testDate ? ' Beispieltag: ' + dDE(S.settings.testDate) + '.' : '') + '</span><div class="acts"><button class="btn" data-act="betaOwn">Mit eigenem Kontostand starten</button></div></div>';
   const days = S.betaSince ? (Date.now() - S.betaSince) / 864e5 : 0;
   if (!S.fbDone && days >= 7 && !(S.fbLater > Date.now())) return '<div class="card beta-note"><b>Kurzes Feedback? 🙏</b> <span class="small">Du testest seit einer Woche. Etwa 3 Minuten.</span><div class="acts"><a class="btn" href="../feedback.html" data-act="fbGo">Feedback geben</a><button class="btn sec" data-act="fbLater">Später</button></div></div>';
   return '';
@@ -96,7 +99,7 @@ js = cut(js, "function welcome() {", "function setupSheet() {", `function welcom
   openSheet(\`<h2>Willkommen zur MoneyPilot-Beta 👋</h2>
     <p>Dein Geld auf einen Blick, ohne Tabellen:</p>
     <ul class="small"><li><b>Tagesbudget:</b> so viel kannst du heute ausgeben.</li><li><b>Kaufcheck:</b> Ja, Knapp oder Nein in Sekunden.</li><li><b>Zu erledigen:</b> nur das, was wirklich ansteht.</li></ul>
-    <div class="card small"><b>Kurz vorab:</b> Kostenlose Testversion, Fehler sind möglich. Alles bleibt nur in diesem Browser, nichts wird gesendet. Kein Bankabruf: Du trägst selbst ein. Gib keine Passwörter, PINs oder TANs ein. Keine Finanz- oder Therapieberatung.</div>
+    <div class="card small"><b>Kurz vorab:</b><ul class="facts"><li>🧪 Kostenlose Testversion, Fehler sind möglich.</li><li>🔒 Alles bleibt in diesem Browser. Nichts wird gesendet.</li><li>✍️ Kein Bankabruf: Du trägst selbst ein.</li><li>🚫 Keine Passwörter, PINs oder TANs eingeben.</li><li>ℹ️ Keine Finanz- oder Therapieberatung.</li></ul></div>
     <label class="chk"><input type="checkbox" id="betaOk"> <span>Ich habe die <a href="../bedingungen.html">Teilnahmebedingungen</a> und den <a href="../datenschutz.html">Datenschutzhinweis</a> gelesen und bin einverstanden.</span></label>
     <div class="acts" style="flex-direction:column">\${fresh ? '<button class="btn" data-w="demo" disabled>Erst mit Beispieldaten umschauen</button><button class="btn sec" data-w="setup" disabled>Mit eigenem Kontostand starten</button>' : '<button class="btn" data-w="ok" disabled>Weiter</button>'}</div>\`, root => {
     const ok = root.querySelector('#betaOk'); const bs = root.querySelectorAll('[data-w]');
@@ -122,6 +125,8 @@ fs.writeFileSync(path.join(root, 'app/app.css'), read('app.css') + `
 .beta-note .acts .btn{text-align:center;text-decoration:none}
 .chk{display:flex;gap:10px;align-items:flex-start;margin:12px 0;font-size:.92rem}
 .chk input{width:22px;height:22px;flex:none;margin-top:2px}
+.facts{list-style:none;margin:6px 0 0;padding:0}
+.facts li{margin:4px 0}
 .tag+.tag{margin-left:6px}
 `);
 console.log(`App aus Live-Version v${ver} gebaut: ${n} Änderungen. Jetzt Versionen erhöhen (config.js, app/sw.js, app/index.html ?v=) und npm test.`);

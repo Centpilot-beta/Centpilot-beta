@@ -1,5 +1,11 @@
 # Änderungen
 
+## Beta 1.2 – 01.12.2026
+- App auf Stand der Live-Version v0.9.3
+- Zurück-Taste oben links auf jeder Unterseite; als Homescreen-App vom linken Rand wischen = zurück
+- Safari, Chrome (iPhone und Android): Wischen bzw. Android-Zurück führen über einen flachen Verlauf zurück zur Startseite
+- Umsätze: Filter als feste Kästchen, kleinere Schrift, Hinweis unter dem Namen
+
 ## Beta 1.1 – 30.11.2026
 - App auf Stand der Live-Version v0.9.2: Einnahmearten, regelmäßige Einnahmen, „Nächste Einnahme“ auf Heute, Startfehler-Schutz
 - App wird jetzt mit `tools/build-app.mjs` aus der Live-App erzeugt (Server-Code und Browser-Spracherkennung werden dabei entfernt)

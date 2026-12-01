@@ -29,6 +29,7 @@ node tests/unit.test.js      # Rechenkern
 node tests/privacy-scan.js   # keine externen Adressen, Tokens, Tracking
 npm install && npx playwright install chromium && node tests/e2e.js   # Klick-Test (iPhone-Ansicht)
 node tests/nav-test.js http://localhost:8000/app/   # Zurück-Taste, Wischen, Umsätze-Layout (Server muss laufen)
+node tests/ux-test.js http://localhost:8000/app/    # Punkte aus dem Nutzertest (Server muss laufen)
 ```
 Die gleichen Prüfungen laufen bei jedem Upload automatisch (GitHub Actions, „Prüfungen“).
 

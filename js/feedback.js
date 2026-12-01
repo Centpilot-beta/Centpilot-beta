@@ -3,7 +3,7 @@
   const cfg = window.MP_BETA || {};
   const $ = s => document.querySelector(s);
   $('#nps').innerHTML = Array.from({ length: 11 }, (_, i) => `<label><input type="radio" name="nps" value="${i}">${i}</label>`).join('');
-  const LABELS = { verstaendlich: 'Tagesbudget verstanden', gesamt: 'Gesamteindruck (1-5)', nuetzlich: 'Am nützlichsten', verwirrend: 'Unklar/verwirrend', fehler: 'Fehler', fehlt: 'Fehlt noch', nutzen: 'Mit echten Daten nutzen', bankabruf: 'Bankabruf wichtig', preis: 'Preis', nps: 'Weiterempfehlen (0-10)', ueberblick: 'Überblick schwer', geraet: 'Gerät', sonst: 'Sonstiges' };
+  const LABELS = { verstaendlich: 'Tagesbudget verstanden', gesamt: 'Gesamteindruck (1-5)', nuetzlich: 'Am nützlichsten', verwirrend: 'Unklar/genervt/klappte nicht', fehler: 'Fehler', fehlt: 'Fehlt noch', nutzen: 'Mit echten Daten nutzen', bankabruf: 'Bankabruf wichtig', preis: 'Preis', nps: 'Weiterempfehlen (0-10)', ueberblick: 'Überblick schwer', geraet: 'Gerät', sonst: 'Sonstiges' };
   let text = '';
   $('#fb').addEventListener('submit', e => {
     e.preventDefault();

@@ -1,5 +1,15 @@
 # Änderungen
 
+## Beta 1.3 – 01.12.2026 (Nutzertest mit 5 neurodivergenten Perspektiven)
+- Beispieldaten starten an einem festen Beispieltag (frühestens der 15.), nicht mehr „rot“ am Monatsanfang; Startseite zeigt denselben Wert
+- Einmalige Frage „Ruhig oder Alles“, Ruhig-Taste zeigt an/aus
+- „Pause“ statt „Stopp“, Warnung nur einmal, sanfteres Rot; Abzeichen unter dem Kaufcheck
+- +-Fenster: nur Betrag und Name, Rest unter „Mehr Angaben“
+- „Übrig“ statt „Saldo“, Töpfe als „noch X von Y“, ↓/↑ bei Beträgen, Einzahl/Mehrzahl korrekt
+- Suche verzeiht einen Tippfehler, Hinweise-Filter erklärt sich, Einstellung „Beträge runden“
+- Import-Anleitung in Schritten pro Bank, Zustimmungstext als kurze Punkte
+- Feedback: 4 Kernfragen, Rest freiwillig aufklappbar
+
 ## Beta 1.2 – 01.12.2026
 - App auf Stand der Live-Version v0.9.3
 - Zurück-Taste oben links auf jeder Unterseite; als Homescreen-App vom linken Rand wischen = zurück

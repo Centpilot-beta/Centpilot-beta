@@ -91,7 +91,7 @@ const server = http.createServer((req, res) => {
   await page.goto(U + 'feedback.html');
   await page.check('input[name=gesamt][value="4"]'); await page.fill('#verwirrend', 'Test'); await page.click('button[type=submit]');
   const out = await page.textContent('#out');
-  check(out.includes('Gesamteindruck (1-5): 4') && out.includes('Unklar/verwirrend: Test'), 'Feedback-Text wird erstellt');
+  check(out.includes('Gesamteindruck (1-5): 4') && out.includes('Unklar/genervt/klappte nicht: Test'), 'Feedback-Text wird erstellt');
 
   check(external.length === 0, `Keine Anfragen an fremde Server${external.length ? ': ' + external.join(', ') : ''}`);
   check(errors.length === 0, `Keine Fehler in der Konsole${errors.length ? ': ' + errors.join(' | ') : ''}`);

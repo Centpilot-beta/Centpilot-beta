@@ -1,8 +1,8 @@
-# MoneyPilot – Beta
+# CentPilot – Beta
 
 Geld-Überblick für Menschen, denen Haushaltsbücher zu kompliziert sind. Testen mit **erfundenen Beispieldaten** oder mit dem eigenen Kontostand, alles nur im Browser.
 
-**Live:** https://mrtdog1919.github.io/moneypilot-beta/
+**Live:** https://centpilot-beta.github.io/Centpilot-beta/
 
 ## Grundsätze
 - **Keine Verbindungen nach außen.** Kein Server, kein Bankabruf, kein Gerätesync, keine Cookies, kein Tracking, keine fremden Schriften oder Skripte. Technisch erzwungen durch eine Content-Security-Policy auf jeder Seite (`connect-src 'self'`).
@@ -45,4 +45,4 @@ Die gleichen Prüfungen laufen bei jedem Upload automatisch (GitHub Actions, „
 ## Veröffentlichen
 GitHub Pages, Branch `main`, Ordner `/ (root)`. Nach Änderungen an App-Dateien die Version in `app/sw.js` erhöhen, damit installierte Apps aktualisieren.
 
-© 2026 MoneyPilot. Alle Rechte vorbehalten.
+© 2026 CentPilot. Alle Rechte vorbehalten.

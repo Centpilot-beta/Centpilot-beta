@@ -21,8 +21,8 @@ function cut(src, from, to, b, label) {
 const LINK = 'style="color:var(--accInk);text-decoration:none"';
 
 let js = read('app.js');
-const ver = (js.match(/MoneyPilot v(\d+\.\d+(?:\.\d+)?)/) || [])[1] || '?';
-js = rep(js, js.split('\n')[0], `/* MoneyPilot BETA – erzeugt von tools/build-app.mjs aus Live-App v${ver}. Nicht von Hand ändern.
+const ver = (js.match(/CentPilot v(\d+\.\d+(?:\.\d+)?)/) || [])[1] || '?';
+js = rep(js, js.split('\n')[0], `/* CentPilot BETA – erzeugt von tools/build-app.mjs aus Live-App v${ver}. Nicht von Hand ändern.
    Kein Server, kein Bankabruf, kein Gerätesync, keine Browser-Spracherkennung. Daten bleiben im Browser des Testers. */`, 'Kopf');
 js = rep(js, "const KEY = 'moneypilot.v1';", "const KEY = 'moneypilot.public-beta.v1';\nconst CFG = window.MP_BETA || {};", 'Speicher');
 // Beispieldaten auf den aktuellen Monat verschieben
@@ -69,9 +69,9 @@ for (const u of ["'https://help.netflix.com/de/node/407'", "'https://www.amazon.
 js = rep(js, "  const items = [['recurring'", "  const beta = `<a class=\"li\" href=\"../feedback.html\" style=\"border-color:var(--acc)\"><span class=\"main\"><span class=\"t\">Beta-Feedback geben</span><span class=\"s\">3 Minuten · hilft enorm</span></span><span aria-hidden=\"true\">›</span></a><a class=\"li\" href=\"../#testen\"><span class=\"main\"><span class=\"t\">Test-Aufgaben</span><span class=\"s\">Was du ausprobieren kannst</span></span><span aria-hidden=\"true\">›</span></a><a class=\"li\" href=\"../bedingungen.html\"><span class=\"main\"><span class=\"t\">Teilnahmebedingungen</span><span class=\"s\">Was für die Beta gilt</span></span><span aria-hidden=\"true\">›</span></a>`;\n  const items = [['recurring'", 'Beta-Liste');
 js = rep(js, "['bank', 'Sync & Bankabruf', S.sync && S.sync.token ? `Geräte verbunden · ${(S.syncStatus || []).length} Bank(en)` : 'iPhone + PC verbinden, Umsätze holen']",
   "['bank', 'Bankabruf & Sync', 'In der Beta aus']", 'Mehr-Eintrag Bank');
-js = rep(js, "  return `<h1>Mehr</h1><p class=\"mut small\" style=\"margin-top:-6px\">Alles, was MoneyPilot für dich erledigen kann.</p>", "  return `<h1>Mehr</h1><div class=\"list\">${beta}</div><p class=\"mut small\">Alles, was MoneyPilot für dich erledigen kann.</p>", 'Mehr-Kopf');
-js = rep(js, "<p class=\"note\">MoneyPilot v" + ver + " · ${S.sync && S.sync.token ? 'Gerätesync an' : 'Daten nur auf diesem Gerät'}</p>`;",
-  "<p class=\"note\">MoneyPilot ${esc(CFG.version || 'Beta')} · ${S.demo ? 'Beispieldaten' : 'deine Daten'} · nichts verlässt dieses Gerät · <a href=\"../impressum.html\">Impressum</a> · <a href=\"../datenschutz.html\">Datenschutz</a></p>`;", 'Versionszeile');
+js = rep(js, "  return `<h1>Mehr</h1><p class=\"mut small\" style=\"margin-top:-6px\">Alles, was CentPilot für dich erledigen kann.</p>", "  return `<h1>Mehr</h1><div class=\"list\">${beta}</div><p class=\"mut small\">Alles, was CentPilot für dich erledigen kann.</p>", 'Mehr-Kopf');
+js = rep(js, "<p class=\"note\">CentPilot v" + ver + " · ${S.sync && S.sync.token ? 'Gerätesync an' : 'Daten nur auf diesem Gerät'}</p>`;",
+  "<p class=\"note\">CentPilot ${esc(CFG.version || 'Beta')} · ${S.demo ? 'Beispieldaten' : 'deine Daten'} · nichts verlässt dieses Gerät · <a href=\"../impressum.html\">Impressum</a> · <a href=\"../datenschutz.html\">Datenschutz</a></p>`;", 'Versionszeile');
 // Spracherkennung des Browsers aus (Chrome schickt Audio an Google)
 js = rep(js, "const SR = window.SpeechRecognition || window.webkitSpeechRecognition;", "const SR = null; // Beta: Browser-Spracherkennung aus (Chrome schickt Audio an Google). Diktieren über die Handy-Tastatur bleibt möglich.", 'Sprache');
 // Aktionen
@@ -98,7 +98,7 @@ async function boot() { if (!S.welcome && !S.betaOk) welcome(); }
 // Willkommen mit Zustimmung (auch für bisherige Tester, die noch nicht zugestimmt haben)
 js = cut(js, "function welcome() {", "function setupSheet() {", `function welcome() {
   const fresh = !!S.welcome;
-  openSheet(\`<h2>Willkommen zur MoneyPilot-Beta 👋</h2>
+  openSheet(\`<h2>Willkommen zur CentPilot-Beta 👋</h2>
     <p>Dein Geld auf einen Blick, ohne Tabellen:</p>
     <ul class="small"><li><b>Tagesbudget:</b> so viel kannst du heute ausgeben.</li><li><b>Kaufcheck:</b> Ja, Knapp oder Nein in Sekunden.</li><li><b>Zu erledigen:</b> nur das, was wirklich ansteht.</li></ul>
     <div class="card small"><b>Kurz vorab:</b><ul class="facts"><li>🧪 Kostenlose Testversion, Fehler sind möglich.</li><li>🔒 Alles bleibt in diesem Browser. Nichts wird gesendet.</li><li>✍️ Kein Bankabruf: Du trägst selbst ein.</li><li>🚫 Keine Passwörter, PINs oder TANs eingeben.</li><li>ℹ️ Keine Finanz- oder Therapieberatung.</li></ul></div>

@@ -1,8 +1,8 @@
 {
-  "name": "moneypilot-beta",
+  "name": "centpilot-beta",
   "version": "1.0.0",
   "private": true,
-  "description": "MoneyPilot Beta – statische Web-App mit Beispieldaten, ohne Server-Verbindungen",
+  "description": "CentPilot Beta – statische Web-App mit Beispieldaten, ohne Server-Verbindungen",
   "license": "UNLICENSED",
   "scripts": {
     "test": "npm run test:unit && npm run test:privacy && npm run test:e2e",

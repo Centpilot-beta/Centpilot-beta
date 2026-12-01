@@ -31,3 +31,4 @@ jobs:
           sleep 1
           node tests/nav-test.js http://localhost:8000/app/
           node tests/ux-test.js http://localhost:8000/app/
+          node tests/feature-test.js http://localhost:8000/app/

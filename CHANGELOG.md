@@ -1,5 +1,13 @@
 # Änderungen
 
+## Beta 1.4 – 01.12.2026
+- App auf Stand Live v0.10.0
+- Neuer Tab „Ausblick“: Abbuchungen und Einnahmen der nächsten 30 Tage, geschätzter Kontostand, tiefster Stand
+- Abos kündigen: Text wird erstellt, Versand über das eigene Mail-Programm; Hinweise für Netflix, Amazon, Disney+, Spotify; Nachfrage nach 7 Tagen
+- Mehr als Kacheln, Import jetzt unter Mehr und in Umsätze
+- Hilfe: durchsuchbare Fragen & Antworten, offline
+- Beispieldaten mit geplantem Gehalt
+
 ## Beta 1.3 – 01.12.2026 (Nutzertest mit 5 neurodivergenten Perspektiven)
 - Beispieldaten starten an einem festen Beispieltag (frühestens der 15.), nicht mehr „rot“ am Monatsanfang; Startseite zeigt denselben Wert
 - Einmalige Frage „Ruhig oder Alles“, Ruhig-Taste zeigt an/aus

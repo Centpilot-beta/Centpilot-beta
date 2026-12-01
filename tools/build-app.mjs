@@ -1,0 +1,127 @@
+// Baut app/app.js, app/core.js, app/app.css der Beta aus der Live-App (Repo Toms-DIGITAL-SYSTEMS).
+// Aufruf: node tools/build-app.mjs <Pfad zum Live-Repo>   (Standard: ../toms-digital-systems)
+// Danach: Version in config.js und app/sw.js erhöhen, ?v= in app/index.html anpassen, npm test.
+// Die Beta enthält keinen Server-Code: Bankabruf, Gerätesync und Browser-Spracherkennung werden entfernt.
+import fs from 'node:fs';
+import path from 'node:path';
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const live = path.resolve(process.argv[2] || path.join(root, '..', 'toms-digital-systems'));
+const read = f => fs.readFileSync(path.join(live, f), 'utf8');
+let n = 0;
+function rep(src, a, b, label) {
+  const i = src.indexOf(a);
+  if (i < 0 || src.indexOf(a, i + 1) >= 0) throw new Error(`Patch "${label}" passt nicht (${i < 0 ? 'nicht gefunden' : 'mehrfach'}). Live-App hat sich geändert: Patch anpassen.`);
+  n++; return src.slice(0, i) + b + src.slice(i + a.length);
+}
+function cut(src, from, to, b, label) {
+  const i = src.indexOf(from), j = src.indexOf(to, i + 1);
+  if (i < 0 || j < 0) throw new Error(`Patch "${label}" passt nicht.`);
+  n++; return src.slice(0, i) + b + src.slice(j);
+}
+const LINK = 'style="color:var(--accInk);text-decoration:none"';
+
+let js = read('app.js');
+const ver = (js.match(/MoneyPilot v(\d+\.\d+(?:\.\d+)?)/) || [])[1] || '?';
+js = rep(js, js.split('\n')[0], `/* MoneyPilot BETA – erzeugt von tools/build-app.mjs aus Live-App v${ver}. Nicht von Hand ändern.
+   Kein Server, kein Bankabruf, kein Gerätesync, keine Browser-Spracherkennung. Daten bleiben im Browser des Testers. */`, 'Kopf');
+js = rep(js, "const KEY = 'moneypilot.v1';", "const KEY = 'moneypilot.public-beta.v1';\nconst CFG = window.MP_BETA || {};", 'Speicher');
+// Beispieldaten auf den aktuellen Monat verschieben
+js = rep(js, "let applying = false;", `let applying = false;
+function demoData() {
+  const s = MP.demoState(); const today = MP.localToday();
+  const [ty, tm] = today.split('-').map(Number); const k = (ty - 2026) * 12 + (tm - 11);
+  const sh = d => d ? MP.addMonths(d, k) : d;
+  s.settings.startDate = sh(s.settings.startDate); s.settings.testDate = '';
+  (s.recurring || []).forEach(r => { r.first = sh(r.first); r.cancelled = sh(r.cancelled); });
+  (s.incomes || []).forEach(r => { r.first = sh(r.first); r.end = sh(r.end); });
+  (s.debts || []).forEach(d => { d.firstRate = sh(d.firstRate); });
+  s.tx.forEach(t => { t.date = sh(t.date); }); s.tx = s.tx.filter(t => t.date <= today);
+  s.demo = true; return s;
+}
+const betaKeep = () => ({ betaOk: S.betaOk, betaSince: S.betaSince || Date.now(), fbDone: S.fbDone, fbLater: S.fbLater });`, 'Beispieldaten');
+js = rep(js, "if (S.demo) { const tok = S.sync && S.sync.token; S = MP.emptyState(); S.welcome = true; if (tok) S.sync = { token: tok }; saveLocal(); }",
+  "delete S.sync; delete S.syncStatus;", 'Kein Sync');
+// Kopfzeile + Hinweise auf "Heute"
+js = rep(js, "$('#view').innerHTML = fn(sub);", "$('#view').innerHTML = ((VIEWS[v] ? v : 'heute') === 'heute' ? betaBanner() : '') + fn(sub);", 'Banner');
+js = rep(js, "function refresh() {", `function betaBanner() {
+  if (S.welcome) return '';
+  if (S.demo) return '<div class="card beta-note"><b>Du siehst erfundene Beispieldaten.</b> <span class="small">Probier ruhig alles aus.</span><div class="acts"><button class="btn" data-act="betaOwn">Mit eigenem Kontostand starten</button></div></div>';
+  const days = S.betaSince ? (Date.now() - S.betaSince) / 864e5 : 0;
+  if (!S.fbDone && days >= 7 && !(S.fbLater > Date.now())) return '<div class="card beta-note"><b>Kurzes Feedback? 🙏</b> <span class="small">Du testest seit einer Woche. Etwa 3 Minuten.</span><div class="acts"><a class="btn" href="../feedback.html" data-act="fbGo">Feedback geben</a><button class="btn sec" data-act="fbLater">Später</button></div></div>';
+  return '';
+}
+function refresh() {`, 'Banner-Funktion');
+// Bank-Seite: nur Hinweis
+js = cut(js, "  if (sub === 'bank') {", "  if (sub === 'daten') {", `  if (sub === 'bank') {
+    return \`<a href="#mehr" class="small" ${LINK}>‹ Mehr</a><h1>Bankabruf & Sync</h1>
+    <div class="card"><p><b>In der Beta ausgeschaltet.</b></p><p class="small mut">Die Beta sendet nichts an einen Server. Eigene Umsätze trägst du per Hand ein (+) oder lädst eine CSV-Datei aus deinem Online-Banking (<a href="#import">Import</a>). Automatischer Bankabruf und Geräteabgleich sind für später geplant.</p></div>\`;
+  }
+`, 'Bank-Seite');
+// Daten-Seite: Beispieldaten laden + neu einrichten
+js = rep(js, "    <div class=\"card\"><p><b>Neu starten</b></p><p class=\"mut small\">Löscht alle Umsätze und Einträge. Kategorien und Regeln bleiben als Vorlage.</p>",
+  "    <div class=\"card\"><p><b>Beispieldaten</b></p><p class=\"mut small\">Lädt die erfundenen Beispieldaten. Deine eigenen Einträge werden dabei ersetzt, also vorher ein Backup speichern.</p>\n      <div class=\"acts\"><button class=\"btn sec\" data-act=\"demoReset\">Beispieldaten laden</button></div></div>\n    <div class=\"card\"><p><b>Mit eigenem Kontostand neu starten</b></p><p class=\"mut small\">Löscht alle Umsätze und Einträge. Kategorien und Regeln bleiben als Vorlage.</p>", 'Daten-Seite');
+// Mehr: Beta-Einträge oben, Hinweis unten
+js = rep(js, "  const items = [['recurring'", "  const beta = `<a class=\"li\" href=\"../feedback.html\" style=\"border-color:var(--acc)\"><span class=\"main\"><span class=\"t\">Beta-Feedback geben</span><span class=\"s\">3 Minuten · hilft enorm</span></span><span aria-hidden=\"true\">›</span></a><a class=\"li\" href=\"../#testen\"><span class=\"main\"><span class=\"t\">Test-Aufgaben</span><span class=\"s\">Was du ausprobieren kannst</span></span><span aria-hidden=\"true\">›</span></a><a class=\"li\" href=\"../bedingungen.html\"><span class=\"main\"><span class=\"t\">Teilnahmebedingungen</span><span class=\"s\">Was für die Beta gilt</span></span><span aria-hidden=\"true\">›</span></a>`;\n  const items = [['recurring'", 'Beta-Liste');
+js = rep(js, "['bank', 'Sync & Bankabruf', S.sync && S.sync.token ? `Geräte verbunden · ${(S.syncStatus || []).length} Bank(en)` : 'iPhone + PC verbinden, Umsätze holen']",
+  "['bank', 'Bankabruf & Sync', 'In der Beta aus']", 'Mehr-Eintrag Bank');
+js = rep(js, "return `<h1>Mehr</h1><div class=\"list\">", "return `<h1>Mehr</h1><div class=\"list\">${beta}</div><div class=\"list\">", 'Mehr-Kopf');
+js = rep(js, "<p class=\"note\">MoneyPilot v" + ver + " · ${S.sync && S.sync.token ? 'Gerätesync an' : 'Daten nur auf diesem Gerät'}</p>`;",
+  "<p class=\"note\">MoneyPilot ${esc(CFG.version || 'Beta')} · ${S.demo ? 'Beispieldaten' : 'deine Daten'} · nichts verlässt dieses Gerät · <a href=\"../impressum.html\">Impressum</a> · <a href=\"../datenschutz.html\">Datenschutz</a></p>`;", 'Versionszeile');
+// Spracherkennung des Browsers aus (Chrome schickt Audio an Google)
+js = rep(js, "const SR = window.SpeechRecognition || window.webkitSpeechRecognition;", "const SR = null; // Beta: Browser-Spracherkennung aus (Chrome schickt Audio an Google). Diktieren über die Handy-Tastatur bleibt möglich.", 'Sprache');
+// Aktionen
+js = rep(js, "    if (a === 'resetNo') route();", `    if (a === 'resetNo') route();
+    if (a === 'demoReset') { S = { ...demoData(), ...betaKeep() }; refresh(); location.hash = '#heute'; toast('Beispieldaten geladen ✓'); return; }
+    if (a === 'betaOwn') { setupSheet(); return; }
+    if (a === 'fbGo') { S.fbDone = true; save(); }
+    if (a === 'fbLater') { S.fbLater = Date.now() + 3 * 864e5; refresh(); return; }`, 'Aktionen');
+js = rep(js, "    $('#tokForm').onsubmit = async e =>", "    if ($('#tokForm')) $('#tokForm').onsubmit = async e =>", 'Bank-Formular');
+js = rep(js, "const local = { sync: S.sync, syncStatus: S.syncStatus, cloudVer: S.cloudVer }; S = { ...MP.emptyState(), ...MP.sharedPart(d), ...local, resetAt: Date.now() };",
+  "S = { ...MP.emptyState(), ...MP.sharedPart(d), ...betaKeep(), resetAt: Date.now() };", 'Backup laden');
+// Server-Teil vollständig entfernen
+js = cut(js, "// ---------- Bankabruf (Server: Supabase Edge Function \"mp-sync\") ----------", "// ---------- Ersteinrichtung ----------", `// ---------- Beta: kein Server, kein Bankabruf, kein Gerätesync (bewusst nicht enthalten) ----------
+async function api() { throw new Error('In der Beta nicht verfügbar.'); }
+async function syncStatus() { }
+async function pull() { return 0; }
+function schedulePush() { }
+async function pushNow() { }
+async function pollCloud() { return false; }
+function syncInfoText() { return 'In der Beta aus.'; }
+async function boot() { if (!S.welcome && !S.betaOk) welcome(); }
+
+`, 'Server-Teil');
+// Willkommen mit Zustimmung (auch für bisherige Tester, die noch nicht zugestimmt haben)
+js = cut(js, "function welcome() {", "function setupSheet() {", `function welcome() {
+  const fresh = !!S.welcome;
+  openSheet(\`<h2>Willkommen zur MoneyPilot-Beta 👋</h2>
+    <p>Dein Geld auf einen Blick, ohne Tabellen:</p>
+    <ul class="small"><li><b>Tagesbudget:</b> so viel kannst du heute ausgeben.</li><li><b>Kaufcheck:</b> Ja, Knapp oder Nein in Sekunden.</li><li><b>Zu erledigen:</b> nur das, was wirklich ansteht.</li></ul>
+    <div class="card small"><b>Kurz vorab:</b> Kostenlose Testversion, Fehler sind möglich. Alles bleibt nur in diesem Browser, nichts wird gesendet. Kein Bankabruf: Du trägst selbst ein. Gib keine Passwörter, PINs oder TANs ein. Keine Finanz- oder Therapieberatung.</div>
+    <label class="chk"><input type="checkbox" id="betaOk"> <span>Ich habe die <a href="../bedingungen.html">Teilnahmebedingungen</a> und den <a href="../datenschutz.html">Datenschutzhinweis</a> gelesen und bin einverstanden.</span></label>
+    <div class="acts" style="flex-direction:column">\${fresh ? '<button class="btn" data-w="demo" disabled>Erst mit Beispieldaten umschauen</button><button class="btn sec" data-w="setup" disabled>Mit eigenem Kontostand starten</button>' : '<button class="btn" data-w="ok" disabled>Weiter</button>'}</div>\`, root => {
+    const ok = root.querySelector('#betaOk'); const bs = root.querySelectorAll('[data-w]');
+    ok.onchange = () => bs.forEach(b => { b.disabled = !ok.checked; });
+    const accept = () => { S.betaOk = true; S.betaSince = S.betaSince || Date.now(); };
+    if (fresh) {
+      root.querySelector('[data-w=demo]').onclick = () => { accept(); S = { ...demoData(), ...betaKeep() }; saveLocal(); closeSheet(); location.hash = '#heute'; route(); };
+      root.querySelector('[data-w=setup]').onclick = () => { accept(); setupSheet(); };
+    } else root.querySelector('[data-w=ok]').onclick = () => { accept(); saveLocal(); closeSheet(); };
+  });
+}
+`, 'Willkommen');
+js = rep(js, "      const keep = { categories: S.categories, rules: S.rules, goals: S.goals || [], sync: S.sync && S.sync.token ? { token: S.sync.token } : undefined, syncStatus: S.syncStatus };\n      S = { ...MP.emptyState(), ...keep, cloudVer: S.cloudVer, resetAt: Date.now() };",
+  "      const keep = S.demo ? {} : { categories: S.categories, rules: S.rules, goals: S.goals || [] };\n      S = { ...MP.emptyState(), ...keep, ...betaKeep(), resetAt: Date.now() };", 'Einrichten');
+js = rep(js, "      save(); pushNow(true); closeSheet();", "      save(); closeSheet();", 'Einrichten ohne Sync');
+// Verbotenes darf nicht übrig bleiben (Datenschutz-Scan prüft zusätzlich)
+for (const bad of [/supabase/i, /SYNC_URL/, /x-mp-token/, /\bfetch\s*\(/, /SpeechRecognition\s*\|\|/, /linkSheet/]) if (bad.test(js)) throw new Error('In der Beta verboten: ' + bad);
+fs.writeFileSync(path.join(root, 'app/app.js'), js);
+fs.writeFileSync(path.join(root, 'app/core.js'), read('core.js'));
+fs.writeFileSync(path.join(root, 'app/app.css'), read('app.css') + `
+/* Beta */
+.beta-note{border-left:4px solid var(--acc)}
+.beta-note .acts .btn{text-align:center;text-decoration:none}
+.chk{display:flex;gap:10px;align-items:flex-start;margin:12px 0;font-size:.92rem}
+.chk input{width:22px;height:22px;flex:none;margin-top:2px}
+.tag+.tag{margin-left:6px}
+`);
+console.log(`App aus Live-Version v${ver} gebaut: ${n} Änderungen. Jetzt Versionen erhöhen (config.js, app/sw.js, app/index.html ?v=) und npm test.`);

@@ -30,15 +30,17 @@ const server = http.createServer((req, res) => {
   const check = (ok, msg) => { if (!ok) fails.push(msg); console.log(`${ok ? '✓' : '✗'} ${msg}`); };
   const noOverflow = async name => check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name}: keine seitliche Verschiebung`);
 
-  for (const s of ['', 'feedback.html', 'impressum.html', 'datenschutz.html']) { await page.goto(U + s); await noOverflow(s || 'Startseite'); }
+  for (const s of ['', 'feedback.html', 'impressum.html', 'datenschutz.html', 'bedingungen.html']) { await page.goto(U + s); await noOverflow(s || 'Startseite'); }
   const notFound = await page.goto(U + 'gibt-es-nicht');
   check(notFound.status() === 404 && (await page.textContent('h1')).includes('nicht gefunden'), '404-Seite');
   errors.length = 0; // die absichtlich aufgerufene 404-Seite zählt nicht als Fehler
 
   await page.goto(U + 'app/'); await page.waitForTimeout(400);
-  check(await page.isVisible('[data-w=ok]'), 'Begrüßung beim ersten Start');
-  await page.click('[data-w=ok]');
-  check((await page.textContent('#demoTag')).includes('Beispieldaten'), 'Beta-Kennzeichnung sichtbar');
+  check(await page.isVisible('#betaOk'), 'Begrüßung mit Zustimmung beim ersten Start');
+  check(await page.isDisabled('[data-w=demo]') && await page.isDisabled('[data-w=setup]'), 'Start erst nach Zustimmung möglich');
+  await page.check('#betaOk'); await page.click('[data-w=demo]'); await page.waitForTimeout(200);
+  check(await page.isVisible('#demoTag') && (await page.textContent('#demoTag')).includes('Beispieldaten'), 'Beta-Kennzeichnung sichtbar');
+  check(await page.isVisible('[data-act=betaOwn]'), 'Hinweis „Mit eigenem Kontostand starten“ bei Beispieldaten');
   await page.fill('#price', '49'); await page.waitForTimeout(150);
   check(/Ja|Knapp|Nein/.test(await page.textContent('#verdict')), 'Kaufcheck antwortet');
 
@@ -48,7 +50,7 @@ const server = http.createServer((req, res) => {
   await page.goto(U + 'app/#umsaetze'); await page.waitForTimeout(200);
   check((await page.textContent('#view')).includes('Testbäcker'), 'Ausgabe eintragen');
 
-  for (const h of ['import', 'mehr', 'mehr/recurring', 'mehr/goals', 'mehr/erfolge', 'mehr/debts', 'mehr/categories', 'mehr/rules', 'mehr/einstellungen', 'mehr/bank', 'mehr/daten']) {
+  for (const h of ['import', 'mehr', 'mehr/recurring', 'mehr/incomes', 'mehr/goals', 'mehr/erfolge', 'mehr/debts', 'mehr/categories', 'mehr/rules', 'mehr/einstellungen', 'mehr/bank', 'mehr/daten']) {
     await page.goto(U + 'app/#' + h); await page.waitForTimeout(120); await noOverflow('App #' + h);
   }
   await page.goto(U + 'app/#mehr/bank');
@@ -67,6 +69,20 @@ const server = http.createServer((req, res) => {
   await page.goto(U + 'app/#mehr/daten'); await page.click('[data-act=resetAsk]'); await page.click('[data-act=reset]'); await page.waitForTimeout(200);
   await page.fill('#setupForm input[name=bal]', '850'); await page.click('#setupForm button'); await page.waitForTimeout(300);
   check((await page.textContent('#view')).includes('850'), 'Leer starten + Einrichtung');
+
+  check(!(await page.isVisible('#demoTag')), 'Eigene Daten: keine Beispieldaten-Kennzeichnung');
+  // Feedback-Erinnerung nach 7 Tagen
+  await page.evaluate(() => { const k = 'moneypilot.public-beta.v1'; const s = JSON.parse(localStorage.getItem(k)); s.betaSince = Date.now() - 8 * 864e5; s.fbDone = false; localStorage.setItem(k, JSON.stringify(s)); });
+  await page.goto(U + 'app/#heute'); await page.reload(); await page.waitForTimeout(300);
+  check(await page.isVisible('text=Kurzes Feedback'), 'Feedback-Erinnerung nach 7 Tagen');
+  await page.click('[data-act=fbLater]'); await page.waitForTimeout(150);
+  check(!(await page.isVisible('text=Kurzes Feedback')), 'Erinnerung lässt sich verschieben');
+  // Bisherige Tester ohne Zustimmung: Zustimmung wird nachgeholt, Daten bleiben
+  await page.evaluate(() => { const k = 'moneypilot.public-beta.v1'; const s = JSON.parse(localStorage.getItem(k)); delete s.betaOk; localStorage.setItem(k, JSON.stringify(s)); });
+  await page.reload(); await page.waitForTimeout(300);
+  check(await page.isVisible('#betaOk') && await page.isDisabled('[data-w=ok]'), 'Zustimmung für bisherige Tester');
+  await page.check('#betaOk'); await page.click('[data-w=ok]'); await page.waitForTimeout(150);
+  check((await page.textContent('#view')).includes('850'), 'Daten bleiben nach Zustimmung erhalten');
 
   const keys = await page.evaluate(() => Object.keys(localStorage));
   check(keys.length === 1 && keys[0] === 'moneypilot.public-beta.v1', 'Nur ein lokaler Speicher-Schlüssel');

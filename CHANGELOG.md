@@ -1,5 +1,13 @@
 # Änderungen
 
+## Beta 1.1 – 30.11.2026
+- App auf Stand der Live-Version v0.9.2: Einnahmearten, regelmäßige Einnahmen, „Nächste Einnahme“ auf Heute, Startfehler-Schutz
+- App wird jetzt mit `tools/build-app.mjs` aus der Live-App erzeugt (Server-Code und Browser-Spracherkennung werden dabei entfernt)
+- Teilnahmebedingungen (`bedingungen.html`) und Zustimmung beim ersten Start, auch für bisherige Tester
+- Start wahlweise mit Beispieldaten oder mit eigenem Kontostand; Hinweis auf „Heute“, solange Beispieldaten aktiv sind
+- Einmalige Feedback-Erinnerung nach 7 Tagen (verschiebbar)
+- Startseite, Datenschutz und Impressum an eigene Daten angepasst
+
 ## Beta 1.0 – 30.11.2026
 - Content-Security-Policy und `no-referrer` auf allen Seiten: Verbindungen zu fremden Servern sind technisch blockiert
 - Gesamter Code für Bankabruf und Gerätesync entfernt (nicht nur ausgeschaltet)

@@ -25,3 +25,8 @@ jobs:
         run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
       - name: Klick-Test im Browser
         run: node tests/e2e.js
+      - name: Zurück-Navigation und Umsätze-Layout
+        run: |
+          python3 -m http.server 8000 >/dev/null 2>&1 &
+          sleep 1
+          node tests/nav-test.js http://localhost:8000/app/

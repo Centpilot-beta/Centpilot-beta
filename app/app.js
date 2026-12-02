@@ -1,4 +1,4 @@
-/* CentPilot BETA – erzeugt von tools/build-app.mjs aus Live-App v0.11.0. Nicht von Hand ändern.
+/* CentPilot BETA – erzeugt von tools/build-app.mjs aus Live-App v0.11.1. Nicht von Hand ändern.
    Kein Server, kein Bankabruf, kein Gerätesync, keine Browser-Spracherkennung. Daten bleiben im Browser des Testers. */
 {
 const KEY = 'moneypilot.public-beta.v1';
@@ -206,7 +206,7 @@ function viewToday() {
     red: 'Der Monat ist gerade im Minus. Das lässt sich aufholen, ein Tag nach dem anderen.',
   }[C.light];
   const share = Math.min(1, Math.max(0, C.spentShare));
-  const todos = todoList();
+  const rank = { bad: 0, warn: 1 }, todos = todoList().map((t, i) => [t, i]).sort((a, b) => ((rank[a[0].lvl] ?? 2) - (rank[b[0].lvl] ?? 2)) || a[1] - b[1]).map(x => x[0]);
   return `
   <div class="h1row"><h1>${C.light === 'red' ? 'Heute lieber nichts kaufen' : 'Heute frei verfügbar'}</h1>${S.settings.calm ? '<button class="pill on" data-act="calmBack" aria-pressed="true" title="Zurück zur ruhigen Ansicht">🌙 Ruhig-Modus: an</button>' : '<button class="pill" data-act="calmOn" aria-pressed="false" title="Nur das Wichtigste zeigen">🌙 Ruhig-Modus: aus</button>'}</div>
   ${viewChoice()}

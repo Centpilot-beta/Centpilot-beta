@@ -103,9 +103,10 @@ js = cut(js, "function welcome() {", "function setupSheet() {", `function welcom
     <ul class="small"><li><b>Tagesbudget:</b> so viel kannst du heute ausgeben.</li><li><b>Kaufcheck:</b> Ja, Knapp oder Nein in Sekunden.</li><li><b>Zu erledigen:</b> nur das, was wirklich ansteht.</li></ul>
     <div class="card small"><b>Kurz vorab:</b><ul class="facts"><li>🧪 Kostenlose Testversion, Fehler sind möglich.</li><li>🔒 Alles bleibt in diesem Browser. Nichts wird gesendet.</li><li>✍️ Kein Bankabruf: Du trägst selbst ein.</li><li>🚫 Keine Passwörter, PINs oder TANs eingeben.</li><li>ℹ️ Keine Finanz- oder Therapieberatung.</li></ul></div>
     <label class="chk"><input type="checkbox" id="betaOk"> <span>Ich habe die <a href="../bedingungen.html">Teilnahmebedingungen</a> und den <a href="../datenschutz.html">Datenschutzhinweis</a> gelesen und bin einverstanden.</span></label>
-    <div class="acts" style="flex-direction:column">\${fresh ? '<button class="btn" data-w="demo" disabled>Erst mit Beispieldaten umschauen</button><button class="btn sec" data-w="setup" disabled>Mit eigenem Kontostand starten</button>' : '<button class="btn" data-w="ok" disabled>Weiter</button>'}</div>\`, root => {
+    <div class="acts" style="flex-direction:column">\${fresh ? '<button class="btn" data-w="demo" disabled>Erst mit Beispieldaten umschauen</button><button class="btn sec" data-w="setup" disabled>Mit eigenem Kontostand starten</button>' : '<button class="btn" data-w="ok" disabled>Weiter</button>'}</div>
+    <p class="note" id="okHint" style="text-align:center">☝️ Erst das Häkchen oben setzen, dann geht es los.</p>\`, root => {
     const ok = root.querySelector('#betaOk'); const bs = root.querySelectorAll('[data-w]');
-    ok.onchange = () => bs.forEach(b => { b.disabled = !ok.checked; });
+    ok.onchange = () => { bs.forEach(b => { b.disabled = !ok.checked; }); root.querySelector('#okHint').hidden = ok.checked; };
     const accept = () => { S.betaOk = true; S.betaSince = S.betaSince || Date.now(); };
     if (fresh) {
       root.querySelector('[data-w=demo]').onclick = () => { accept(); S = { ...demoData(), ...betaKeep() }; saveLocal(); closeSheet(); location.hash = '#heute'; route(); };

@@ -63,6 +63,10 @@ js = cut(js, "  if (sub === 'bank') {", "  if (sub === 'daten') {", `  if (sub =
 // Daten-Seite: Beispieldaten laden + neu einrichten
 js = rep(js, "    <div class=\"card\"><p><b>Neu starten</b></p><p class=\"mut small\">Löscht alle Umsätze und Einträge. Kategorien und Regeln bleiben als Vorlage.</p>",
   "    <div class=\"card\"><p><b>Beispieldaten</b></p><p class=\"mut small\">Lädt die erfundenen Beispieldaten. Deine eigenen Einträge werden dabei ersetzt, also vorher ein Backup speichern.</p>\n      <div class=\"acts\"><button class=\"btn sec\" data-act=\"demoReset\">Beispieldaten laden</button></div></div>\n    <div class=\"card\"><p><b>Mit eigenem Kontostand neu starten</b></p><p class=\"mut small\">Löscht alle Umsätze und Einträge. Kategorien und Regeln bleiben als Vorlage.</p>", 'Daten-Seite');
+// Datenschutz-Übersicht: Beta hat keinen Server, keinen Sync, keinen Bankabruf
+js = js.replace(/<details class="card how"><summary><b>🔒 Datenschutz auf einen Blick<\/b><\/summary>[\s\S]*?<\/details>\n/, () => '<details class="card how"><summary><b>🔒 Datenschutz auf einen Blick</b></summary><ul class="small"><li><b>Nur in diesem Browser:</b> alle Einträge und Einstellungen. Die Beta sendet nichts an einen Server.</li><li><b>Kein Bankabruf, kein Gerätesync</b> in der Beta.</li><li><b>Keine Werbung, kein Tracking,</b> keine Cookies, keine fremden Schriften oder Analyse-Dienste.</li><li><b>Deine Rechte:</b> Backup = Export deiner Daten. „Neu einrichten“ löscht alles auf diesem Gerät. Mehr im <a href="../datenschutz.html">Datenschutzhinweis</a>.</li></ul></details>\n');
+if (!js.includes('nur in diesem Browser') && !js.includes('Nur in diesem Browser')) throw new Error('Patch passt nicht mehr: Datenschutz-Übersicht');
+js = rep(js, "'Deine Daten liegen auf diesem Gerät und auf deinem Sync-Server in Frankfurt.'", "'Deine Daten liegen nur in diesem Browser.'", 'Daten-Satz Sync');
 // Kündigen: keine Links zu fremden Seiten in der Beta (Datenschutz-Scan), nur die Hinweistexte
 for (const u of ["'https://help.netflix.com/de/node/407'", "'https://www.amazon.de'", "'https://www.disneyplus.com'", "'https://www.spotify.com'"]) js = rep(js, u, "''", 'Kündigen-Link ' + u);
 // Mehr: Beta-Einträge oben, Hinweis unten
@@ -83,6 +87,9 @@ js = rep(js, "    if (a === 'resetNo') route();", `    if (a === 'resetNo') rout
 js = rep(js, "    $('#tokForm').onsubmit = async e =>", "    if ($('#tokForm')) $('#tokForm').onsubmit = async e =>", 'Bank-Formular');
 js = rep(js, "const local = { sync: S.sync, syncStatus: S.syncStatus, cloudVer: S.cloudVer }; S = { ...MP.emptyState(), ...MP.sharedPart(d), ...local, resetAt: Date.now() };",
   "S = { ...MP.emptyState(), ...MP.sharedPart(d), ...betaKeep(), resetAt: Date.now() };", 'Backup laden');
+// Wartungs-Schalter behalten (liegt im Server-Teil, der gleich entfernt wird)
+const maint = (js.match(/\/\/ Wartungs-Schalter[\s\S]*?\n}\n/) || [])[0];
+if (!maint) throw new Error('Patch passt nicht mehr: Wartungs-Schalter');
 // Server-Teil vollständig entfernen
 js = cut(js, "// ---------- Bankabruf (Server: Supabase Edge Function \"mp-sync\") ----------", "// ---------- Ersteinrichtung ----------", `// ---------- Beta: kein Server, kein Bankabruf, kein Gerätesync (bewusst nicht enthalten) ----------
 async function api() { throw new Error('In der Beta nicht verfügbar.'); }
@@ -103,9 +110,10 @@ js = cut(js, "function welcome() {", "function setupSheet() {", `function welcom
     <ul class="small"><li><b>Tagesbudget:</b> so viel kannst du heute ausgeben.</li><li><b>Kaufcheck:</b> Ja, Knapp oder Nein in Sekunden.</li><li><b>Zu erledigen:</b> nur das, was wirklich ansteht.</li></ul>
     <div class="card small"><b>Kurz vorab:</b><ul class="facts"><li>🧪 Kostenlose Testversion, Fehler sind möglich.</li><li>🔒 Alles bleibt in diesem Browser. Nichts wird gesendet.</li><li>✍️ Kein Bankabruf: Du trägst selbst ein.</li><li>🚫 Keine Passwörter, PINs oder TANs eingeben.</li><li>ℹ️ Keine Finanz- oder Therapieberatung.</li></ul></div>
     <label class="chk"><input type="checkbox" id="betaOk"> <span>Ich habe die <a href="../bedingungen.html">Teilnahmebedingungen</a> und den <a href="../datenschutz.html">Datenschutzhinweis</a> gelesen und bin einverstanden.</span></label>
-    <div class="acts" style="flex-direction:column">\${fresh ? '<button class="btn" data-w="demo" disabled>Erst mit Beispieldaten umschauen</button><button class="btn sec" data-w="setup" disabled>Mit eigenem Kontostand starten</button>' : '<button class="btn" data-w="ok" disabled>Weiter</button>'}</div>\`, root => {
+    <div class="acts" style="flex-direction:column">\${fresh ? '<button class="btn" data-w="demo" disabled>Erst mit Beispieldaten umschauen</button><button class="btn sec" data-w="setup" disabled>Mit eigenem Kontostand starten</button>' : '<button class="btn" data-w="ok" disabled>Weiter</button>'}</div>
+    <p class="note" id="okHint" style="text-align:center">☝️ Erst das Häkchen oben setzen, dann geht es los.</p>\`, root => {
     const ok = root.querySelector('#betaOk'); const bs = root.querySelectorAll('[data-w]');
-    ok.onchange = () => bs.forEach(b => { b.disabled = !ok.checked; });
+    ok.onchange = () => { bs.forEach(b => { b.disabled = !ok.checked; }); root.querySelector('#okHint').hidden = ok.checked; };
     const accept = () => { S.betaOk = true; S.betaSince = S.betaSince || Date.now(); };
     if (fresh) {
       root.querySelector('[data-w=demo]').onclick = () => { accept(); S = { ...demoData(), ...betaKeep() }; saveLocal(); closeSheet(); location.hash = '#heute'; route(); };
@@ -119,8 +127,11 @@ js = rep(js, "      const keep = { categories: S.categories, rules: S.rules, goa
 js = rep(js, "      save(); pushNow(true); closeSheet();", "      save(); closeSheet();", 'Einrichten ohne Sync');
 // Verbotenes darf nicht übrig bleiben (Datenschutz-Scan prüft zusätzlich)
 for (const bad of [/supabase/i, /SYNC_URL/, /x-mp-token/, /\bfetch\s*\(/, /SpeechRecognition\s*\|\|/, /linkSheet/]) if (bad.test(js)) throw new Error('In der Beta verboten: ' + bad);
+js = rep(js, "async function boot() { if (!S.welcome && !S.betaOk) welcome(); }", maint + "async function boot() { if (await maintenanceCheck()) return; if (!S.welcome && !S.betaOk) welcome(); }", 'Wartung beim Start');
 fs.writeFileSync(path.join(root, 'app/app.js'), js);
 fs.writeFileSync(path.join(root, 'app/core.js'), read('core.js'));
+fs.writeFileSync(path.join(root, 'app/wartung.html'), read('wartung.html'));
+fs.writeFileSync(path.join(root, 'app/wartung.json'), read('wartung.json'));
 fs.writeFileSync(path.join(root, 'app/app.css'), read('app.css') + `
 /* Beta */
 .beta-note{border-left:4px solid var(--acc)}

@@ -1,4 +1,4 @@
-/* CentPilot BETA – erzeugt von tools/build-app.mjs aus Live-App v0.11.1. Nicht von Hand ändern.
+/* CentPilot BETA – erzeugt von tools/build-app.mjs aus Live-App v0.12.0. Nicht von Hand ändern.
    Kein Server, kein Bankabruf, kein Gerätesync, keine Browser-Spracherkennung. Daten bleiben im Browser des Testers. */
 {
 const KEY = 'moneypilot.public-beta.v1';
@@ -81,10 +81,15 @@ try { navigator.storage && navigator.storage.persist && navigator.storage.persis
 let ui = { month: null, filter: 'alle', price: '', imp: null };
 let C;
 
-function toast(msg) {
+function toast(msg, undo) {
   const t = $('#toast'); t.textContent = msg; t.hidden = false;
-  clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 2600);
+  if (undo) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'undo'; b.textContent = 'Rückgängig';
+    b.onclick = () => { t.hidden = true; undo(); }; t.append(' ', b);
+  }
+  clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, undo ? 6000 : 2600);
 }
+function untomb(id) { if (id && S.deleted) delete S.deleted[id]; }
 
 // ---------- Router ----------
 const VIEWS = { heute: viewToday, umsaetze: viewTx, ausblick: viewOutlook, import: viewImport, mehr: viewMore };
@@ -199,8 +204,9 @@ function viewCalm() {
 }
 function viewToday() {
   if (S.settings.calm && !ui.showAll) return viewCalm();
-  const lightTxt = { green: 'Alles<br>gut', yellow: 'Lang&shy;samer', red: 'Pause' }[C.light];
-  const say = {
+  const noFix = !(S.recurring || []).some(r => r.active !== false && !r.cancelled);
+  const lightTxt = noFix && C.light === 'green' ? 'Vor&shy;läufig' : { green: 'Alles<br>gut', yellow: 'Lang&shy;samer', red: 'Pause' }[C.light];
+  const say = noFix ? 'Noch ohne Fixkosten gerechnet. Trag Miete, Handy und Abos ein, sonst ist der Betrag pro Tag zu hoch. <a href="#mehr/recurring">Fixkosten eintragen</a>' : {
     green: 'Du liegst im Plan. Mehr musst du heute nicht tun.',
     yellow: C.rest < C.buffer ? `Es wird eng: weniger als ${fm0(C.buffer)} Puffer bis Monatsende.` : 'Du gibst gerade schneller aus, als der Monat vergeht.',
     red: 'Der Monat ist gerade im Minus. Das lässt sich aufholen, ein Tag nach dem anderen.',
@@ -667,8 +673,9 @@ function viewMore(sub) {
   }
   if (sub === 'daten') {
     return `<a href="#mehr" class="small" style="color:var(--accInk);text-decoration:none">‹ Mehr</a><h1>Daten</h1>
-    <div class="card"><p><b>Deine Daten liegen nur auf diesem Gerät.</b> Sichere sie regelmäßig, z. B. einmal im Monat in iCloud Drive.</p>
+    <div class="card"><p><b>${S.sync && S.sync.token ? 'Deine Daten liegen nur in diesem Browser.' : 'Deine Daten liegen nur auf diesem Gerät.'}</b> Sichere sie regelmäßig, z. B. einmal im Monat in iCloud Drive.</p>
       <div class="acts"><button class="btn" data-act="export">Backup speichern</button><label class="btn sec" style="text-align:center">Backup laden<input type="file" id="jsonFile" accept=".json,application/json" hidden></label></div></div>
+    <details class="card how"><summary><b>🔒 Datenschutz auf einen Blick</b></summary><ul class="small"><li><b>Nur in diesem Browser:</b> alle Einträge und Einstellungen. Die Beta sendet nichts an einen Server.</li><li><b>Kein Bankabruf, kein Gerätesync</b> in der Beta.</li><li><b>Keine Werbung, kein Tracking,</b> keine Cookies, keine fremden Schriften oder Analyse-Dienste.</li><li><b>Deine Rechte:</b> Backup = Export deiner Daten. „Neu einrichten“ löscht alles auf diesem Gerät. Mehr im <a href="../datenschutz.html">Datenschutzhinweis</a>.</li></ul></details>
     <div class="card"><p><b>Beispieldaten</b></p><p class="mut small">Lädt die erfundenen Beispieldaten. Deine eigenen Einträge werden dabei ersetzt, also vorher ein Backup speichern.</p>
       <div class="acts"><button class="btn sec" data-act="demoReset">Beispieldaten laden</button></div></div>
     <div class="card"><p><b>Mit eigenem Kontostand neu starten</b></p><p class="mut small">Löscht alle Umsätze und Einträge. Kategorien und Regeln bleiben als Vorlage.</p>
@@ -840,11 +847,24 @@ function txSheet(t) {
     };
     const del = root.querySelector('[data-del]');
     if (del) del.onclick = () => {
-      if (del.dataset.sure) { S.tx = S.tx.filter(x => x.id !== t.id); tomb(t.id); closeSheet(); refresh(); toast('Gelöscht'); }
+      if (del.dataset.sure) { const gone = S.tx.find(x => x.id === t.id); S.tx = S.tx.filter(x => x.id !== t.id); tomb(t.id); closeSheet(); refresh(); toast('Gelöscht', () => { untomb(gone.id); S.tx.push({ ...gone, mt: Date.now() }); refresh(); toast('Wiederhergestellt ✓'); }); }
       else { del.dataset.sure = 1; del.textContent = 'Wirklich löschen?'; }
     };
   };
-  openSheet(html(sign), bindForm);
+  openSheet(html(sign), root => {
+    bindForm(root);
+    if (!isNew) return;
+    const f = root.querySelector('#txForm'), names = ['amount', 'payee', 'note', 'date'];
+    const d = ui.txDraft;
+    if (d && !t.amount && !t.payee && Date.now() - d.ts < 30 * 60e3 && (d.amount || d.payee)) {
+      if (d.sign !== sign) root.querySelector(`[data-sign="${d.sign}"]`).click();
+      names.forEach(k => { if (d[k] && f[k]) f[k].value = d[k]; });
+      toast('Dein Entwurf ist wieder da');
+    }
+    const keep = () => { ui.txDraft = { ts: Date.now(), sign: root.querySelector('[data-sign][aria-pressed=true]') ? +root.querySelector('[data-sign][aria-pressed=true]').dataset.sign : sign }; names.forEach(k => { if (f[k]) ui.txDraft[k] = f[k].value; }); };
+    f.addEventListener('input', keep); f.addEventListener('change', keep);
+    f.addEventListener('submit', () => { if (f.amount.value) ui.txDraft = null; });
+  });
 }
 
 function payeeHint(cat) { return (MP.INCOME_TYPES.find(x => x[0] === cat) || MP.INCOME_TYPES[0])[3]; }
@@ -883,7 +903,7 @@ function entSheet(kind, idx, preset) {
     if (kb) kb.onclick = () => { closeSheet(); kuendSheet(idx); };
     const del = root.querySelector('[data-del]');
     if (del) del.onclick = () => {
-      if (del.dataset.sure) { const gone = S[kind].splice(idx, 1)[0]; if (gone && gone.id) tomb(gone.id); closeSheet(); refresh(); toast('Gelöscht'); }
+      if (del.dataset.sure) { const gone = S[kind].splice(idx, 1)[0]; if (gone && gone.id) tomb(gone.id); closeSheet(); refresh(); toast('Gelöscht', () => { if (gone.id) untomb(gone.id); S[kind].splice(Math.min(idx, S[kind].length), 0, gone.id ? { ...gone, mt: Date.now() } : gone); refresh(); toast('Wiederhergestellt ✓'); }); }
       else { del.dataset.sure = 1; del.textContent = 'Wirklich löschen?'; }
     };
     const up = root.querySelector('[data-up]');
@@ -1028,7 +1048,19 @@ function schedulePush() { }
 async function pushNow() { }
 async function pollCloud() { return false; }
 function syncInfoText() { return 'In der Beta aus.'; }
-async function boot() { if (!S.welcome && !S.betaOk) welcome(); }
+// Wartungs-Schalter: wartung.json {"aktiv": true} zeigt allen eine Wartungs-Seite (Daten bleiben auf dem Gerät).
+async function maintenanceCheck() {
+  try {
+    const ctl = new AbortController(); setTimeout(() => ctl.abort(), 4000);
+    const w = await (await fetch('wartung.json', { cache: 'no-store', signal: ctl.signal })).json();
+    if (w && w.aktiv === true) {
+      document.body.innerHTML = `<div class="maint"><span class="logo" aria-hidden="true"></span><h1>Wir haben derzeit Wartungsarbeiten</h1><p>${esc(w.text || 'CentPilot ist bald wieder online.')}</p><p class="note">🔒 Deine Daten bleiben sicher auf deinem Gerät.</p><button class="btn" onclick="location.reload()">Nochmal versuchen</button></div>`;
+      return true;
+    }
+  } catch (e) { /* offline oder Datei fehlt: App läuft normal weiter */ }
+  return false;
+}
+async function boot() { if (await maintenanceCheck()) return; if (!S.welcome && !S.betaOk) welcome(); }
 
 // ---------- Ersteinrichtung ----------
 function welcome() {
@@ -1038,9 +1070,10 @@ function welcome() {
     <ul class="small"><li><b>Tagesbudget:</b> so viel kannst du heute ausgeben.</li><li><b>Kaufcheck:</b> Ja, Knapp oder Nein in Sekunden.</li><li><b>Zu erledigen:</b> nur das, was wirklich ansteht.</li></ul>
     <div class="card small"><b>Kurz vorab:</b><ul class="facts"><li>🧪 Kostenlose Testversion, Fehler sind möglich.</li><li>🔒 Alles bleibt in diesem Browser. Nichts wird gesendet.</li><li>✍️ Kein Bankabruf: Du trägst selbst ein.</li><li>🚫 Keine Passwörter, PINs oder TANs eingeben.</li><li>ℹ️ Keine Finanz- oder Therapieberatung.</li></ul></div>
     <label class="chk"><input type="checkbox" id="betaOk"> <span>Ich habe die <a href="../bedingungen.html">Teilnahmebedingungen</a> und den <a href="../datenschutz.html">Datenschutzhinweis</a> gelesen und bin einverstanden.</span></label>
-    <div class="acts" style="flex-direction:column">${fresh ? '<button class="btn" data-w="demo" disabled>Erst mit Beispieldaten umschauen</button><button class="btn sec" data-w="setup" disabled>Mit eigenem Kontostand starten</button>' : '<button class="btn" data-w="ok" disabled>Weiter</button>'}</div>`, root => {
+    <div class="acts" style="flex-direction:column">${fresh ? '<button class="btn" data-w="demo" disabled>Erst mit Beispieldaten umschauen</button><button class="btn sec" data-w="setup" disabled>Mit eigenem Kontostand starten</button>' : '<button class="btn" data-w="ok" disabled>Weiter</button>'}</div>
+    <p class="note" id="okHint" style="text-align:center">☝️ Erst das Häkchen oben setzen, dann geht es los.</p>`, root => {
     const ok = root.querySelector('#betaOk'); const bs = root.querySelectorAll('[data-w]');
-    ok.onchange = () => bs.forEach(b => { b.disabled = !ok.checked; });
+    ok.onchange = () => { bs.forEach(b => { b.disabled = !ok.checked; }); root.querySelector('#okHint').hidden = ok.checked; };
     const accept = () => { S.betaOk = true; S.betaSince = S.betaSince || Date.now(); };
     if (fresh) {
       root.querySelector('[data-w=demo]').onclick = () => { accept(); S = { ...demoData(), ...betaKeep() }; saveLocal(); closeSheet(); location.hash = '#heute'; route(); };

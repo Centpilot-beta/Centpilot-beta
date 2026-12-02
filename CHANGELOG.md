@@ -1,5 +1,14 @@
 # Änderungen
 
+## Beta 1.7 – 02.12.2026
+- Betrag „1.200“ wird als 1.200 € erkannt (vorher 1,20 €)
+- Ohne Fixkosten zeigt „Heute“ einen Hinweis statt „Alles gut“
+- Angefangener Eintrag bleibt erhalten, wenn das Fenster versehentlich zugeht
+- „Rückgängig“ nach dem Löschen
+- Hinweis unter den grauen Start-Tasten
+- Wartungsseite, falls die Seite einmal nicht erreichbar ist
+- Datenschutz auf einen Blick unter Mehr → Daten
+
 ## Beta 1.6.1 – 02.12.2026
 - „Zu erledigen“ zeigt dringende Punkte zuerst
 

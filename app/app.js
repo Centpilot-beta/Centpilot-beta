@@ -1054,7 +1054,7 @@ async function maintenanceCheck() {
     const ctl = new AbortController(); setTimeout(() => ctl.abort(), 4000);
     const w = await (await fetch('wartung.json', { cache: 'no-store', signal: ctl.signal })).json();
     if (w && w.aktiv === true) {
-      document.body.innerHTML = `<div class="maint"><span class="logo" aria-hidden="true"></span><h1>Wir haben derzeit Wartungsarbeiten</h1><p>${esc(w.text || 'CentPilot ist bald wieder online.')}</p><p class="note">🔒 Deine Daten bleiben sicher auf deinem Gerät.</p><button class="btn" onclick="location.reload()">Nochmal versuchen</button></div>`;
+      document.body.innerHTML = `<div class="maint"><span class="logo" aria-hidden="true"></span><h1>Wir haben derzeit Wartungsarbeiten</h1><p>${esc(w.text || 'CentPilot ist bald wieder online.')}</p><p class="note">🔒 Deine Daten bleiben sicher auf deinem Gerät.</p><a class="btn" href="./">Nochmal versuchen</a></div>`;
       return true;
     }
   } catch (e) { /* offline oder Datei fehlt: App läuft normal weiter */ }

@@ -19,7 +19,7 @@ const RULES = [
   { name: 'Bank-Schnittstelle', re: /enablebanking|enable-banking|finapi|gocardless|x-mp-token|mp-sync/i },
   { name: 'JWT / API-Schlüssel', re: /eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}|sk_(live|test)_[A-Za-z0-9]{8,}|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}/ },
   { name: 'Netzwerk-Aufruf (außer Service Worker)', re: /\b(XMLHttpRequest|WebSocket|EventSource|sendBeacon)\b/, except: [] },
-  { name: 'fetch() außerhalb des Service Workers', re: /\bfetch\s*\(/, except: ['app/sw.js'] },
+  { name: 'fetch() außerhalb des Service Workers', re: /\bfetch\s*\((?!'wartung\.json')/, except: ['app/sw.js'] }, // erlaubt: eigener Wartungs-Schalter app/wartung.json (gleiche Adresse)
   { name: 'Browser-Spracherkennung', re: /new\s+(webkit)?SpeechRecognition|=\s*window\.(webkit)?SpeechRecognition/ },
   { name: 'Tracking/Analytics', re: /google-analytics|googletagmanager|gtag\(|matomo|plausible|hotjar|facebook\.net|fbq\(/i },
   { name: 'Echte IBAN (nur DE00… Beispiel erlaubt)', re: /\bDE(?!00)\d{20}\b/ },

@@ -128,9 +128,15 @@ js = rep(js, "      save(); pushNow(true); closeSheet();", "      save(); closeS
 // Verbotenes darf nicht übrig bleiben (Datenschutz-Scan prüft zusätzlich)
 for (const bad of [/supabase/i, /SYNC_URL/, /x-mp-token/, /\bfetch\s*\(/, /SpeechRecognition\s*\|\|/, /linkSheet/]) if (bad.test(js)) throw new Error('In der Beta verboten: ' + bad);
 js = rep(js, "async function boot() { if (!S.welcome && !S.betaOk) welcome(); }", maint + "async function boot() { if (await maintenanceCheck()) return; if (!S.welcome && !S.betaOk) welcome(); }", 'Wartung beim Start');
+js = rep(js, '<button class="btn" onclick="location.reload()">Nochmal versuchen</button>', '<a class="btn" href="./">Nochmal versuchen</a>', 'Wartung Knopf ohne Inline-Skript');
 fs.writeFileSync(path.join(root, 'app/app.js'), js);
 fs.writeFileSync(path.join(root, 'app/core.js'), read('core.js'));
-fs.writeFileSync(path.join(root, 'app/wartung.html'), read('wartung.html'));
+// Wartungsseite für die Beta: strenge CSP, kein Inline-Skript
+let wart = read('wartung.html');
+wart = rep(wart, '<meta name="robots" content="noindex">', '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; connect-src \'self\'; base-uri \'none\'; form-action \'none\'">\n<meta name="robots" content="noindex">', 'Wartung CSP');
+wart = rep(wart, '<button type="button" onclick="location.href=\'./\'">Nochmal versuchen</button>', '<a class="btn" href="./">Nochmal versuchen</a>', 'Wartung Knopf');
+wart = wart.replace('button{', 'a.btn{display:inline-block;line-height:48px;text-decoration:none;');
+fs.writeFileSync(path.join(root, 'app/wartung.html'), wart);
 fs.writeFileSync(path.join(root, 'app/wartung.json'), read('wartung.json'));
 fs.writeFileSync(path.join(root, 'app/app.css'), read('app.css') + `
 /* Beta */

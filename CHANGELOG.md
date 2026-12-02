@@ -1,5 +1,8 @@
 # Änderungen
 
+## Beta 1.6.1 – 02.12.2026
+- „Zu erledigen“ zeigt dringende Punkte zuerst
+
 ## Beta 1.6 – 02.12.2026
 - Neues Design nach ADHS-Regeln: „Heute“ mit 3 Kacheln (Zu erledigen, Ausblick, Abos), Rest unter „Mehr anzeigen“
 - Zu erledigen zeigt die 3 wichtigsten Punkte, Rest ausklappbar

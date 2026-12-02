@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>CentPilot – Wartungsarbeiten</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#151A22">
 <style>
@@ -14,7 +15,7 @@ svg{width:84px;height:84px;margin-bottom:12px}
 h1{font-size:24px;margin:0 0 10px}
 p{margin:0 0 12px;color:#C9D2DC}
 .ok{background:#263445;border-radius:12px;padding:12px 14px;font-size:15px;color:#F1F4F7}
-button{margin-top:18px;min-height:48px;padding:0 24px;border:0;border-radius:12px;background:#00A6E8;color:#151A22;font:inherit;font-weight:700;cursor:pointer}
+a.btn{display:inline-block;line-height:48px;text-decoration:none;margin-top:18px;min-height:48px;padding:0 24px;border:0;border-radius:12px;background:#00A6E8;color:#151A22;font:inherit;font-weight:700;cursor:pointer}
 </style>
 </head>
 <body>
@@ -23,7 +24,7 @@ button{margin-top:18px;min-height:48px;padding:0 24px;border:0;border-radius:12p
   <h1>Wir haben derzeit Wartungsarbeiten</h1>
   <p>CentPilot ist bald wieder online. Bitte versuch es in ein paar Minuten noch einmal.</p>
   <p class="ok">🔒 Deine Daten sind sicher. Sie liegen auf deinem Gerät und gehen durch die Wartung nicht verloren.</p>
-  <button type="button" onclick="location.href='./'">Nochmal versuchen</button>
+  <a class="btn" href="./">Nochmal versuchen</a>
 </div>
 </body>
 </html>

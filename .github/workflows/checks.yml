@@ -25,10 +25,11 @@ jobs:
         run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
       - name: Klick-Test im Browser
         run: node tests/e2e.js
-      - name: Zurück-Navigation und Umsätze-Layout
+      - name: Navigation, Layout, Funktionen und Schnell-Fixes
         run: |
           python3 -m http.server 8000 >/dev/null 2>&1 &
           sleep 1
           node tests/nav-test.js http://localhost:8000/app/
           node tests/ux-test.js http://localhost:8000/app/
           node tests/feature-test.js http://localhost:8000/app/
+          node tests/quickfix-test.js http://localhost:8000/app/ moneypilot.public-beta.v1

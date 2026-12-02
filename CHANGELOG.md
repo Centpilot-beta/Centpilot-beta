@@ -1,5 +1,9 @@
 # Änderungen
 
+## Beta 1.7.1 – 02.12.2026
+- Wartungsseite mit strengem Datenschutz-Schutz (CSP), „Nochmal versuchen“ ohne Inline-Skript
+- Automatische Prüfung auf GitHub: Datenschutz-Scan wieder grün, Schnell-Fix-Test ergänzt
+
 ## Beta 1.7 – 02.12.2026
 - Betrag „1.200“ wird als 1.200 € erkannt (vorher 1,20 €)
 - Ohne Fixkosten zeigt „Heute“ einen Hinweis statt „Alles gut“

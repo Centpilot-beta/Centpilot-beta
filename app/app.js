@@ -1,4 +1,4 @@
-/* CentPilot BETA – erzeugt von tools/build-app.mjs aus Live-App v0.13.0. Nicht von Hand ändern.
+/* CentPilot BETA – erzeugt von tools/build-app.mjs aus Live-App v0.13.1. Nicht von Hand ändern.
    Kein Server, kein Bankabruf, kein Gerätesync, keine Browser-Spracherkennung. Daten bleiben im Browser des Testers. */
 {
 const KEY = 'moneypilot.public-beta.v1';
@@ -201,7 +201,8 @@ function viewCalm() {
     <p class="calm-big">${ok ? `Du hast noch <b>${fm0(C.rest)}</b> bis Monatsende.` : `Bis Monatsende fehlen <b>${fm0(-C.rest)}</b>.`}</p>
     <p class="calm-sub">${ok ? `Das sind etwa ${fm0(C.daily)} pro Tag. Alles andere kann warten.` : 'Heute nichts Neues kaufen. Das reicht für heute.'}</p>
   </section>
-  <div class="acts"><button class="btn sec" data-act="showAll">Alles anzeigen</button><button class="btn sec" data-act="calmOff">Ruhig-Modus aus</button></div>`;
+  <div class="acts"><button class="btn sec" data-act="calmOff">Alles anzeigen</button></div>
+  <p class="note">Schaltet den Ruhig-Modus aus. Wieder an: 🌙 oben rechts auf „Heute“.</p>`;
 }
 function viewToday() {
   if (S.settings.calm && !ui.showAll && !ui.homeEdit) return viewCalm();
@@ -1123,7 +1124,7 @@ function bind(v, sub) {
     if (a === 'syncNow') { el.disabled = true; el.textContent = 'Rufe ab …'; api('run', {}).then(() => pull(true)).then(n => { toast(n ? `${n} neue Umsätze ✓` : 'Nichts Neues'); }).catch(err => toast(err.message)).finally(() => route()); }
     if (a === 'viewPick') { S.settings.viewChosen = true; S.settings.calm = arg === 'calm'; ui.showAll = false; refresh(); toast(arg === 'calm' ? 'Ruhig-Modus an ✓' : 'Alles wird angezeigt ✓'); return; }
     if (a === 'calmOn') { S.settings.calm = true; S.settings.viewChosen = true; ui.showAll = false; refresh(); toast('Ruhig-Modus an. Nur noch das Wichtigste.'); }
-    if (a === 'calmOff') { S.settings.calm = false; ui.showAll = false; refresh(); }
+    if (a === 'calmOff') { S.settings.calm = false; ui.showAll = false; refresh(); toast('Ruhig-Modus aus. Alles wird angezeigt.'); }
     if (a === 'showAll') { ui.showAll = true; route(); }
     if (a === 'calmBack') { ui.showAll = false; route(); window.scrollTo(0, 0); }
     if (a === 'mood') { const [id, m] = arg.split('|'); const t = S.tx.find(x => x.id === id); if (t) { t.mood = t.mood === m ? '' : m; t.mt = Date.now(); refresh(); } }

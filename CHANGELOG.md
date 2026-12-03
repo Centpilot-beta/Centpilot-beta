@@ -1,5 +1,8 @@
 # Änderungen
 
+## Beta 1.8.1 – 03.12.2026
+- Ruhig-Modus: nur noch eine Taste „Alles anzeigen“ statt zwei gleicher Tasten
+
 ## Beta 1.8 – 03.12.2026
 - Startseite anpassen wie am iPhone: Kacheln verschieben, größer oder kleiner machen, ausblenden
 - Lange auf eine Kachel drücken oder unten „Startseite anpassen“ antippen

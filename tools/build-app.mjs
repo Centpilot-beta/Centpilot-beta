@@ -4,9 +4,23 @@
 // Die Beta enthält keinen Server-Code: Bankabruf, Gerätesync und Browser-Spracherkennung werden entfernt.
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
+import { execFileSync } from 'node:child_process';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const live = path.resolve(process.argv[2] || path.join(root, '..', 'toms-digital-systems'));
-const read = f => fs.readFileSync(path.join(live, f), 'utf8');
+// Funktionen, die schon in der Beta, aber noch nicht live sind: Patches aus <Live-Repo>/tools/dev-patches/,
+// die in tools/extra-patches.json stehen, werden auf eine Kopie der Live-Dateien angewendet (Live bleibt unverändert).
+const extra = fs.existsSync(path.join(root, 'tools/extra-patches.json')) ? JSON.parse(fs.readFileSync(path.join(root, 'tools/extra-patches.json'), 'utf8')) : [];
+let src = live;
+if (extra.length) {
+  src = fs.mkdtempSync(path.join(os.tmpdir(), 'cp-beta-'));
+  for (const f of ['app.js', 'app.css', 'core.js', 'index.html', 'wartung.html', 'wartung.json']) fs.copyFileSync(path.join(live, f), path.join(src, f));
+  for (const p of extra) {
+    try { execFileSync('git', ['apply', '--whitespace=nowarn', path.join(live, 'tools/dev-patches', p)], { cwd: src, stdio: 'pipe' }); }
+    catch (e) { throw new Error('Zusatz-Patch passt nicht: ' + p + '\n' + String(e.stderr || e.message)); }
+  }
+}
+const read = f => fs.readFileSync(path.join(src, f), 'utf8');
 let n = 0;
 function rep(src, a, b, label) {
   const i = src.indexOf(a);

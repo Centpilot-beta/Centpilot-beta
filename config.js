@@ -1,6 +1,6 @@
 // CentPilot Beta – zentrale Einstellungen. Nur diese Datei anpassen.
 window.MP_BETA = {
-  version: 'Beta 1.7.1 (Stand 02.12.2026)',
+  version: 'Beta 1.8 (Stand 03.12.2026)',
   // Adresse, an die das Feedback-Formular die E-Mail vorbereitet. Leer lassen = nur "Text kopieren".
   feedbackEmail: '',
   // Ende des Beta-Tests (für Hinweise auf der Startseite)

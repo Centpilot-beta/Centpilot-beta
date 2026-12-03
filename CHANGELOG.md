@@ -1,5 +1,10 @@
 # Änderungen
 
+## Beta 1.8 – 03.12.2026
+- Startseite anpassen wie am iPhone: Kacheln verschieben, größer oder kleiner machen, ausblenden
+- Lange auf eine Kachel drücken oder unten „Startseite anpassen“ antippen
+- Kleine Kacheln (7 Tage, Zu erledigen, Töpfe, Ziele) klappen per Tippen auf
+
 ## Beta 1.7.1 – 02.12.2026
 - Wartungsseite mit strengem Datenschutz-Schutz (CSP), „Nochmal versuchen“ ohne Inline-Skript
 - Automatische Prüfung auf GitHub: Datenschutz-Scan wieder grün, Schnell-Fix-Test ergänzt

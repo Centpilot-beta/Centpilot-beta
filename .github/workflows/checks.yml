@@ -11,7 +11,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,3 +33,4 @@ jobs:
           node tests/ux-test.js http://localhost:8000/app/
           node tests/feature-test.js http://localhost:8000/app/
           node tests/quickfix-test.js http://localhost:8000/app/ moneypilot.public-beta.v1
+          node tests/home-test.js http://localhost:8000/app/ moneypilot.public-beta.v1

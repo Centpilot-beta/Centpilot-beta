@@ -1,5 +1,12 @@
 # Änderungen
 
+## Beta 1.9 – 04.12.2026 (Stand Live v0.16.0)
+- Eine Suche für alles: Suchfeld oben auf „Heute“ und 🔍 oben rechts (Buchungen, Abos, Notizen, Hilfe, Seiten)
+- Aufgeräumt: „Mehr“ ohne doppelte Ausblick-Kachel, Monatsübersicht unter „Umsätze“, kompaktere Ansicht
+- Symbole und Farben je Kategorie; bekannte Firmen als Buchstabe in Markenfarbe (in der Beta keine Logos aus dem Internet)
+- Abos und Fixkosten werden aus den Umsätzen erkannt (auf dem Gerät, ohne KI)
+- Wissen: eigene Notizen, offline durchsuchbar
+
 ## Beta 1.8.1 – 03.12.2026
 - Ruhig-Modus: nur noch eine Taste „Alles anzeigen“ statt zwei gleicher Tasten
 

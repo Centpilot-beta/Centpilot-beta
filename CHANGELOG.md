@@ -1,5 +1,10 @@
 # Änderungen
 
+## Beta 1.10 – 04.12.2026 (Stand Live v0.17.2)
+- Neu: „Pilot“ – Hilfe, Wissen und Fragen auf einer Seite (Mehr → 🧭 Pilot). Frag in normaler Sprache, z. B. „Kann ich mir 80 € leisten?“ oder „Was wird diese Woche abgebucht?“. Pilot rechnet nur auf deinem Gerät, ohne Internet und ohne KI-Dienst
+- Wissensdatenbank mit 90 kurzen Artikeln (App-Hilfe, Budget, Sparen, Schulden, Verträge, Sicherheit, ADHS-Alltag, Amt & Steuern)
+- Einstellungen neu: oben nur das Wichtigste, Rest in Gruppen mit Suchfeld. Neu: Schriftgröße, Farbschema, hoher Kontrast, Bewegung reduzieren, „Rot vermeiden“, Start-Seite, Rückgängig 10/20 s, Nachfrage vor dem Löschen
+
 ## Beta 1.9 – 04.12.2026 (Stand Live v0.16.0)
 - Eine Suche für alles: Suchfeld oben auf „Heute“ und 🔍 oben rechts (Buchungen, Abos, Notizen, Hilfe, Seiten)
 - Aufgeräumt: „Mehr“ ohne doppelte Ausblick-Kachel, Monatsübersicht unter „Umsätze“, kompaktere Ansicht

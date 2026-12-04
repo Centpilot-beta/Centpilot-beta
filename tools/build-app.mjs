@@ -139,6 +139,13 @@ js = cut(js, "function welcome() {", "function setupSheet() {", `function welcom
 js = rep(js, "      const keep = { categories: S.categories, rules: S.rules, goals: S.goals || [], sync: S.sync && S.sync.token ? { token: S.sync.token } : undefined, syncStatus: S.syncStatus };\n      S = { ...MP.emptyState(), ...keep, cloudVer: S.cloudVer, resetAt: Date.now() };",
   "      const keep = S.demo ? {} : { categories: S.categories, rules: S.rules, goals: S.goals || [] };\n      S = { ...MP.emptyState(), ...keep, ...betaKeep(), resetAt: Date.now() };", 'Einrichten');
 js = rep(js, "      save(); pushNow(true); closeSheet();", "      save(); closeSheet();", 'Einrichten ohne Sync');
+// KI-Erkennung braucht einen Server: in der Beta aus (die regelbasierte Erkennung auf dem Gerät bleibt)
+js = cut(js, "async function kiCheck() {", "// Vorschlag übernehmen:", "async function kiCheck() { toast('In der Beta nicht verfügbar.'); }\n", 'KI aus');
+js = cut(js, "function kiBox() {", "async function kiCheck() {", "function kiBox() { return ''; } // Beta: keine KI\n", 'KI-Knopf aus');
+// Firmenlogos würden fremde Server abfragen: in der Beta nur Buchstaben in Markenfarbe
+js = rep(js, "const logosOn = () => { try { return localStorage.getItem(LOGO_KEY) !== 'aus'; } catch (e) { return true; } };", "const logosOn = () => false; // Beta: keine Logos aus dem Internet", 'Logos aus');
+js = rep(js, 'https://icons.duckduckgo.com/ip3/', '', 'Logo-Adresse');
+js = cut(js, '    <div class="card"><b>Firmenlogos</b>', '    <h2>Kontostand stimmt nicht?</h2>', '', 'Logo-Schalter');
 // Verbotenes darf nicht übrig bleiben (Datenschutz-Scan prüft zusätzlich)
 for (const bad of [/supabase/i, /SYNC_URL/, /x-mp-token/, /\bfetch\s*\(/, /SpeechRecognition\s*\|\|/, /linkSheet/]) if (bad.test(js)) throw new Error('In der Beta verboten: ' + bad);
 js = rep(js, "async function boot() { if (!S.welcome && !S.betaOk) welcome(); }", maint + "async function boot() { if (await maintenanceCheck()) return; if (!S.welcome && !S.betaOk) welcome(); }", 'Wartung beim Start');

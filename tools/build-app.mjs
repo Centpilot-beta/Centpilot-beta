@@ -145,13 +145,16 @@ js = cut(js, "function kiBox() {", "async function kiCheck() {", "function kiBox
 // Firmenlogos würden fremde Server abfragen: in der Beta nur Buchstaben in Markenfarbe
 js = rep(js, "const logosOn = () => { try { return localStorage.getItem(LOGO_KEY) !== 'aus'; } catch (e) { return true; } };", "const logosOn = () => false; // Beta: keine Logos aus dem Internet", 'Logos aus');
 js = rep(js, 'https://icons.duckduckgo.com/ip3/', '', 'Logo-Adresse');
-js = cut(js, '    <div class="card"><b>Firmenlogos</b>', '    <h2>Kontostand stimmt nicht?</h2>', '', 'Logo-Schalter');
+js = rep(js, "    setSwitch('logos', lo, 'Firmenlogos', 'Fragt nur die Webadresse (z. B. netflix.com) bei DuckDuckGo ab, nie Beträge. Gilt für dieses Gerät.', 'logos firmenlogo symbol duckduckgo internet')\n    + `", "    `<p class=\"small mut\" data-k=\"logos firmenlogo\">Firmenlogos aus dem Internet gibt es in der Beta nicht. Bekannte Firmen erscheinen als Buchstabe in Markenfarbe.</p>`\n    + `", 'Logo-Schalter');
+js = rep(js, "`Logos ${lo ? 'an' : 'aus'} · Backup, Sync`", "'Backup & Daten'", 'Logo-Zusammenfassung');
 // Verbotenes darf nicht übrig bleiben (Datenschutz-Scan prüft zusätzlich)
 for (const bad of [/supabase/i, /SYNC_URL/, /x-mp-token/, /\bfetch\s*\(/, /SpeechRecognition\s*\|\|/, /linkSheet/]) if (bad.test(js)) throw new Error('In der Beta verboten: ' + bad);
 js = rep(js, "async function boot() { if (!S.welcome && !S.betaOk) welcome(); }", maint + "async function boot() { if (await maintenanceCheck()) return; if (!S.welcome && !S.betaOk) welcome(); }", 'Wartung beim Start');
 js = rep(js, '<button class="btn" onclick="location.reload()">Nochmal versuchen</button>', '<a class="btn" href="./">Nochmal versuchen</a>', 'Wartung Knopf ohne Inline-Skript');
 fs.writeFileSync(path.join(root, 'app/app.js'), js);
 fs.writeFileSync(path.join(root, 'app/core.js'), read('core.js'));
+// Wissensdatenbank für Pilot (offline, nur eigene Texte, keine Daten): unverändert aus Live übernehmen
+if (fs.existsSync(path.join(live, 'wissen-db.js'))) fs.writeFileSync(path.join(root, 'app/wissen-db.js'), fs.readFileSync(path.join(live, 'wissen-db.js'), 'utf8'));
 // Wartungsseite für die Beta: strenge CSP, kein Inline-Skript
 let wart = read('wartung.html');
 wart = rep(wart, '<meta name="robots" content="noindex">', '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; connect-src \'self\'; base-uri \'none\'; form-action \'none\'">\n<meta name="robots" content="noindex">', 'Wartung CSP');

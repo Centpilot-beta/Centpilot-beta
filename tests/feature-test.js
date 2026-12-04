@@ -41,7 +41,8 @@ const ok = (c, m) => { console.log((c ? 'ok    ' : 'FEHLER') + ' ' + m); if (!c)
 
   // Mehr als Kacheln
   await p.click('.tabs a[data-v=mehr]'); await p.waitForTimeout(300);
-  ok((await p.$$('.tiles .tile')).length === 8, 'Mehr: 8 Kacheln');
+  const nTiles = (await p.$$('.tiles .tile[href="#mehr/pilot"]')).length ? 7 : 8; // ab Beta 1.10: Hilfe + Wissen = eine Kachel „Pilot“
+  ok((await p.$$('.tiles .tile')).length === nTiles, `Mehr: ${nTiles} Kacheln`);
   ok(await p.isVisible('.tile[href="#import"]'), 'Import über Mehr erreichbar');
   await p.click('.tile[href="#import"]'); await p.waitForTimeout(300);
   ok((await p.innerText('#backBtn')).includes('Mehr'), 'Import: Zurück führt zu Mehr');
@@ -70,9 +71,14 @@ const ok = (c, m) => { console.log((c ? 'ok    ' : 'FEHLER') + ' ' + m); if (!c)
   // Hilfe
   await go('#mehr/hilfe');
   ok((await p.$$('details.faq')).length >= 10, 'Hilfe: Fragen & Antworten');
-  await p.fill('#helpQ', 'kündigen'); await p.waitForTimeout(300);
-  const n = (await p.$$('details.faq')).length;
-  ok(n >= 1 && n < 5, 'Hilfe-Suche filtert');
+  if (await p.$('#pilotQ')) { // ab Beta 1.10: Hilfe ist Teil von „Pilot“ (eine Antwort statt Liste)
+    await p.fill('#pilotQ', 'kündigen'); await p.waitForTimeout(300);
+    ok(await p.evaluate(() => location.hash) === '#mehr/pilot' && (await p.$$('.pcard')).length === 1 && (await p.innerText('.pcard')).includes('Kündigen'), 'Hilfe (Pilot): Frage liefert eine Antwort');
+  } else {
+    await p.fill('#helpQ', 'kündigen'); await p.waitForTimeout(300);
+    const n = (await p.$$('details.faq')).length;
+    ok(n >= 1 && n < 5, 'Hilfe-Suche filtert');
+  }
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'keine waagerechte Verschiebung');
   ok(errs.length === 0, 'keine JS-Fehler' + (errs.length ? ': ' + errs.join('; ') : ''));
   await b.close();

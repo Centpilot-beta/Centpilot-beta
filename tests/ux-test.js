@@ -20,13 +20,13 @@ const ok = (c, m) => { console.log((c ? 'ok    ' : 'FEHLER') + ' ' + m); if (!c)
   ok((await view()).includes('Ruhig-Modus: aus'), 'Ruhig-Taste zeigt Zustand');
   await p.click('[data-act=viewPick][data-arg=calm]'); await p.waitForTimeout(300);
   ok(await p.isVisible('.calm'), 'Wahl „Ruhig“ zeigt einen Satz');
-  ok((await p.$$('.calm ~ .acts button')).length === 1, 'Ruhig-Modus: nur eine Taste „Alles anzeigen“ (nicht zwei gleiche)');
-  await p.click('.calm ~ .acts [data-act=calmOff]'); await p.waitForTimeout(300);
+  ok((await p.$$('#view [data-act=calmOff]')).length === 1, 'Ruhig-Modus: nur eine Taste „Alles anzeigen“ (nicht zwei gleiche)');
+  await p.click('#view [data-act=calmOff]'); await p.waitForTimeout(300);
   ok(!(await p.isVisible('.choice')), 'Frage kommt nicht wieder');
   ok((await view()).includes('Ruhig-Modus: aus') && !(await p.isVisible('.calm')), '„Alles anzeigen“ schaltet den Ruhig-Modus aus');
   await p.click('[data-act=calmOn]'); await p.waitForTimeout(300);
   ok(await p.isVisible('.calm'), 'Ruhig-Taste schaltet wieder ein');
-  await p.click('.calm ~ .acts [data-act=calmOff]'); await p.waitForTimeout(300);
+  await p.click('#view [data-act=calmOff]'); await p.waitForTimeout(300);
   const order = await p.evaluate(() => { const a = document.querySelector('.achrow'), f = document.querySelector('#buyForm'); return !a || !!(f.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING); });
   ok(order, 'Abzeichen stehen unter dem Kaufcheck');
   // + Fenster
@@ -51,7 +51,9 @@ const ok = (c, m) => { console.log((c ? 'ok    ' : 'FEHLER') + ' ' + m); if (!c)
   await p.click('[data-act=filter][data-arg=alle]'); await p.waitForTimeout(300);
   // Beträge runden
   await go('#mehr/einstellungen');
-  await p.check('input[name=round]'); await p.click('#setForm button'); await p.waitForTimeout(300);
+  await p.evaluate(() => { const d = document.querySelector('details[data-grp=geld]'); if (d) d.open = true; }); // Einstellungen in Gruppen (zugeklappt)
+  await p.check('input[name=round]'); // ab v0.17: Einstellungen speichern sofort, kein Speichern-Knopf mehr
+  await p.waitForTimeout(300);
   await go('#umsaetze');
   ok(!/,\d\d\s€/.test(await p.innerText('#txRows')), 'Beträge runden: keine Cent mehr in der Liste');
   // Import

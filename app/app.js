@@ -1,4 +1,4 @@
-/* CentPilot BETA – erzeugt von tools/build-app.mjs aus Live-App v0.16.0. Nicht von Hand ändern.
+/* CentPilot BETA – erzeugt von tools/build-app.mjs aus Live-App v0.17.5. Nicht von Hand ändern.
    Kein Server, kein Bankabruf, kein Gerätesync, keine Browser-Spracherkennung. Daten bleiben im Browser des Testers. */
 {
 const KEY = 'moneypilot.public-beta.v1';
@@ -51,6 +51,7 @@ load();
 delete S.sync; delete S.syncStatus;
 ['goals', 'corrections', 'wishlist'].forEach(k => { if (!Array.isArray(S[k])) S[k] = []; });
 if (!S.deleted) S.deleted = {};
+S.settings = { ...MP.emptyState().settings, ...(S.settings || {}) }; // Migration: neue Einstellungen bekommen ihren Standardwert
 if (!S.demo) S.settings.testDate = ''; // Beta: Beispieltag der Demo behalten
 // Migration: Kategorie "Umbuchung" (zählt nicht als Ein-/Ausgabe) nachrüsten
 if (!S.categories.some(c => c.type === 'transfer')) {
@@ -95,15 +96,40 @@ function toast(msg, undo) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'undo'; b.textContent = 'Rückgängig';
     b.onclick = () => { t.hidden = true; undo(); }; t.append(' ', b);
   }
-  clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, undo ? 10000 : 2600); // Rückgängig 10 s sichtbar: kein Zeitdruck
+  clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, undo ? (S.settings.undoSec === 20 ? 20000 : 10000) : 2600); // Rückgängig 10 s (oder 20 s, Einstellung) sichtbar: kein Zeitdruck
 }
+// ---------- Anzeige je Gerät (Schrift, Farben, Kontrast, Bewegung): eigener Speicher-Eintrag, wird nicht synchronisiert ----------
+const GER_KEY = KEY + '.geraet';
+const GER_STD = { fs: 'normal', theme: 'auto', kontrast: false, bewegung: false, keinRot: false };
+const FS_TXT = { normal: 'Normal', gross: 'Groß', sehrgross: 'Sehr groß' };
+const THEME_TXT = { auto: 'Auto', hell: 'Hell', dunkel: 'Dunkel' };
+function gerLoad() {
+  let x = {}; try { x = JSON.parse(localStorage.getItem(GER_KEY) || '{}') || {}; } catch (e) { }
+  const g = { ...GER_STD, ...(typeof x === 'object' ? x : {}) };
+  if (!FS_TXT[g.fs]) g.fs = 'normal'; if (!THEME_TXT[g.theme]) g.theme = 'auto';
+  return g;
+}
+let GER = gerLoad();
+function gerSave() { try { localStorage.setItem(GER_KEY, JSON.stringify(GER)); } catch (e) { } }
+function gerApply() {
+  const h = document.documentElement;
+  h.classList.toggle('fs-gross', GER.fs === 'gross'); h.classList.toggle('fs-sehrgross', GER.fs === 'sehrgross');
+  h.classList.toggle('kontrast', !!GER.kontrast); h.classList.toggle('wenig-bewegung', !!GER.bewegung); h.classList.toggle('kein-rot', !!GER.keinRot);
+  if (GER.theme === 'auto') delete h.dataset.theme; else h.dataset.theme = GER.theme === 'hell' ? 'light' : 'dark';
+}
+gerApply();
+// Weiches Scrollen nur, wenn Bewegung erwünscht ist (Einstellung oder Systemeinstellung „Bewegung reduzieren“)
+const scrollArt = () => GER.bewegung || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'auto' : 'smooth';
 function untomb(id) { if (id && S.deleted) delete S.deleted[id]; }
 
 // ---------- Router ----------
 const VIEWS = { heute: viewToday, umsaetze: viewTx, ausblick: viewOutlook, import: viewImport, mehr: viewMore };
 function route() {
-  const [v, sub] = (location.hash.slice(1) || 'heute').split('/');
+  if (/^#mehr\/(hilfe|wissen)$/.test(location.hash)) history.replaceState(history.state, '', '#mehr/pilot'); // Hilfe + Wissen sind jetzt „Pilot“
+  const [v, sub, extra] = (location.hash.slice(1) || 'heute').split('/');
   const fn = VIEWS[v] || viewToday;
+  if (location.hash !== ui.lastHash) { ui.lastHash = location.hash; ui.setQ = extra ? decodeURIComponent(extra) : ''; ui.setOpen = null; } // Einstellungen: Suche aus der App-Suche vorbelegen
+  if (!('startTab' in S.settings)) S.settings = { ...MP.emptyState().settings, ...S.settings };
   if (VIEWS[v] && v !== 'heute') ui.homeEdit = false;
   if (ERK.yes.length && MP.applyDetections(S, ERK.yes)) save();
   C = MP.compute(S);
@@ -212,12 +238,57 @@ function tomb(id) { if (id) { S.deleted = S.deleted || {}; S.deleted[id] = Date.
 const MOODS = [['freude', '😊', 'Freude'], ['impuls', '⚡', 'Impuls'], ['reue', '😕', 'Reue']];
 const moodLabel = m => { const x = MOODS.find(y => y[0] === m); return x ? `${x[1]} ${x[2]}` : ''; };
 const searchBar = () => `<button type="button" class="gsearch" data-act="search" aria-label="Suchen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg><span>${ui.gq ? esc(ui.gq) : 'Suchen: Buchung, Abo, Notiz, Frage …'}</span></button>`;
+// ---------- Neu von der Bank (nur auf diesem Gerät gemerkt) ----------
+const SEEN_KEY = KEY + '.gesehen';
+function seenSet() { try { const a = JSON.parse(localStorage.getItem(SEEN_KEY) || 'null'); return a ? new Set(a) : null; } catch (e) { return null; } }
+function seenSave(set) { try { localStorage.setItem(SEEN_KEY, JSON.stringify([...set])); } catch (e) { } }
+function newTx() {
+  const ids = S.tx.filter(t => t.bankId).map(t => t.id);
+  let seen = seenSet();
+  if (!seen) { seen = new Set(ids); seenSave(seen); } // erster Start: alles Bisherige gilt als gesehen
+  const neu = new Set(ids.filter(id => !seen.has(id)));
+  return (C.tx || []).filter(t => neu.has(t.id));
+}
+function markSeen() { const s = seenSet() || new Set(); S.tx.forEach(t => { if (t.bankId) s.add(t.id); }); seenSave(s); }
+function lastPullTxt() { return S.sync && S.sync.lastPull ? `Zuletzt geholt um ${hhmm(S.sync.lastPull)} Uhr.` : 'Sobald die Bank verbunden ist, kommen neue Umsätze von selbst.'; }
+
+// ---------- Händler-Bericht ----------
+function merchantName(k) { return k.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '); }
+function merchantTop(m) {
+  const sum = mm => { const e = MP.monthEnd(mm), by = new Map(); C.tx.filter(t => t.date >= mm && t.date <= e && t.amount < 0 && !t.transfer).forEach(t => { const k = MP.payeeKey(t) || 'ohne namen'; const x = by.get(k) || { key: k, sum: 0, n: 0 }; x.sum -= t.amount; x.n++; by.set(k, x); }); return by; };
+  const now = sum(m), prev = sum(MP.addMonths(m, -1));
+  return [...now.values()].map(x => ({ ...x, name: merchantName(x.key), prev: (prev.get(x.key) || {}).sum || 0 })).sort((a, b) => b.sum - a.sum);
+}
+function merchantBox(m) {
+  const all = merchantTop(m); if (!all.length) return '';
+  const top = all.slice(0, 8), max = top[0].sum;
+  const diff = x => { const d = x.sum - x.prev; if (!x.prev) return 'neu diesen Monat'; if (Math.abs(d) < 1) return 'wie Vormonat'; return `${d > 0 ? '↑' : '↓'} ${fm0(Math.abs(d))} ${d > 0 ? 'mehr' : 'weniger'} als Vormonat`; };
+  return `<details class="card" ${ui.payOpen ? 'open' : ''} id="payBox"><summary><b>Bei wem gebe ich am meisten aus?</b> <span class="small mut">${all.length} Händler</span></summary>
+    <div style="margin-top:10px">${top.map(x => `<button class="catrow${ui.payee === x.key ? ' on' : ''}" data-act="payPick" data-arg="${esc(x.key)}"><span class="h"><span>${esc(x.name)} <span class="small mut">${x.n}×</span></span><span class="amt">${fm0(x.sum)}</span></span><span class="bar"><i style="width:${(x.sum / max * 100).toFixed(1)}%"></i></span><span class="small mut">${diff(x)}</span></button>`).join('')}</div>
+    <p class="note">Antippen zeigt nur diesen Händler. Umbuchungen zählen nicht.</p></details>`;
+}
+
+// ---------- Ruhig-Modus: eine Aussage pro Karte, zum Wischen ----------
+function calmCards() {
+  const ok = C.rest >= 0, cards = [];
+  cards.push(`<p class="calm-big">${ok ? `Du hast noch <b>${fm0(C.rest)}</b> bis Monatsende.` : `Bis Monatsende fehlen <b>${fm0(-C.rest)}</b>.`}</p>
+    <p class="calm-sub">${ok ? `Das sind etwa ${fm0(C.daily)} pro Tag. Alles andere kann warten.` : 'Heute nichts Neues kaufen. Das reicht für heute.'}</p>`);
+  const wk = ((C.forecast && C.forecast.list) || []).filter(f => f.amount < 0 && MP.dayNum(f.date) - MP.dayNum(C.now) < 7);
+  const wsum = -wk.reduce((a, f) => a + f.amount, 0);
+  cards.push(wk.length ? `<p class="calm-k">Diese Woche geht ab</p><p class="calm-big"><b>${fm0(wsum)}</b></p><p class="calm-sub">${wk.slice(0, 3).map(f => esc(f.name)).join(', ')}${wk.length > 3 ? ` und ${wk.length - 3} mehr` : ''}. Ist schon eingeplant.</p>`
+    : `<p class="calm-k">Diese Woche</p><p class="calm-big">Keine Abbuchung geplant.</p><p class="calm-sub">Hier ist nichts zu tun.</p>`);
+  const nw = newTx().length;
+  cards.push(`<p class="calm-k">Neu von der Bank</p><p class="calm-big">${nw ? `<b>${nw}</b> ${nw === 1 ? 'neuer Umsatz' : 'neue Umsätze'}` : 'Nichts Neues.'}</p><p class="calm-sub">${nw ? '<a href="#umsaetze/neu" class="calm-link">Ansehen ›</a>' : esc(lastPullTxt())}</p>`);
+  const top = merchantTop(C.cur)[0];
+  cards.push(top ? `<p class="calm-k">Meiste Ausgaben diesen Monat</p><p class="calm-big"><b>${esc(top.name)}</b></p><p class="calm-sub">${fm0(top.sum)} bei ${top.n} ${top.n === 1 ? 'Einkauf' : 'Einkäufen'}. <a href="#umsaetze" class="calm-link" data-act="payJump" data-arg="${esc(top.key)}">Bericht ›</a></p>`
+    : `<p class="calm-k">Diesen Monat</p><p class="calm-big">Noch keine Ausgaben.</p><p class="calm-sub">Gut gestartet.</p>`);
+  return cards;
+}
 function viewCalm() {
-  const ok = C.rest >= 0;
-  return `${searchBar()}<section class="calm" aria-live="polite">
-    <p class="calm-big">${ok ? `Du hast noch <b>${fm0(C.rest)}</b> bis Monatsende.` : `Bis Monatsende fehlen <b>${fm0(-C.rest)}</b>.`}</p>
-    <p class="calm-sub">${ok ? `Das sind etwa ${fm0(C.daily)} pro Tag. Alles andere kann warten.` : 'Heute nichts Neues kaufen. Das reicht für heute.'}</p>
-  </section>
+  const cards = calmCards(), i = Math.min(ui.calmIdx || 0, cards.length - 1);
+  return `${searchBar()}<div class="deck" id="calmDeck" role="region" aria-roledescription="Karten" aria-label="Das Wichtigste, zum Wischen">${cards.map((c, k) => `<section class="calm" aria-label="Karte ${k + 1} von ${cards.length}" aria-live="${k ? 'off' : 'polite'}">${c}</section>`).join('')}</div>
+  <div class="dots" aria-hidden="true">${cards.map((c, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
+  <p class="note deck-hint">Zur Seite wischen für die nächste Karte. Nach unten ziehen holt neue Umsätze.</p>
   <div class="acts"><button class="btn sec" data-act="calmOff">Alles anzeigen</button></div>
   <p class="note">Schaltet den Ruhig-Modus aus. Wieder an: 🌙 oben rechts auf „Heute“.</p>`;
 }
@@ -389,7 +460,7 @@ function homeAct(a, arg) {
   if (a === 'hbEdit') { ui.homeEdit = true; ui.homeSel = null; ui.homeOpen = {}; route(); window.scrollTo(0, 0); return; }
   if (a === 'hbDone') { ui.homeEdit = false; ui.homeSel = null; route(); toast('Startseite gespeichert ✓'); return; }
   if (a === 'hbSel') { ui.homeSel = ui.homeSel === arg ? null : arg; route(); return; }
-  if (a === 'hbOpen') { ui.homeOpen = { ...(ui.homeOpen || {}), [arg]: true }; if (items.findIndex(i => i[0] === arg) > items.findIndex(i => i[0] === 'fold')) ui.todayMore = true; route(); const el = document.querySelector(`[data-hb="${arg}"]`); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (a === 'hbOpen') { ui.homeOpen = { ...(ui.homeOpen || {}), [arg]: true }; if (items.findIndex(i => i[0] === arg) > items.findIndex(i => i[0] === 'fold')) ui.todayMore = true; route(); const el = document.querySelector(`[data-hb="${arg}"]`); if (el) el.scrollIntoView({ behavior: scrollArt(), block: 'start' }); return; }
   if (a === 'hbReset') { const old = { items, hidden }; homeSave(HOME_DEFAULT); ui.homeSel = null; route(); toast('Standard-Anordnung', () => { homeSave(old); route(); }); return; }
   if (a === 'hbShow') { homeSave({ items: [...items, [arg, (HOME_DEFAULT.items.find(x => x[0] === arg) || [])[1] || 'l']], hidden: hidden.filter(h => h !== arg) }); ui.homeSel = arg; route(); return; }
   if (at < 0) return;
@@ -563,6 +634,8 @@ function txList() {
   if (ui.filter === 'ein') list = list.filter(t => t.amount > 0 && !t.transfer);
   if (ui.filter === 'umb') list = list.filter(t => t.transfer);
   if (ui.cat) list = list.filter(t => t.cat === ui.cat);
+  if (ui.payee) list = list.filter(t => (MP.payeeKey(t) || 'ohne namen') === ui.payee && t.amount < 0 && !t.transfer);
+  if (ui.filter === 'neu') { const n = new Set(newTx().map(t => t.id)); list = C.tx.filter(t => n.has(t.id)); }
   return list;
 }
 
@@ -608,10 +681,11 @@ function avatar(t, name) {
 }
 function txRows(list) {
   let lastDay = '', rows = '';
+  const isNew = new Set(newTx().map(t => t.id));
   list.forEach(t => {
     if (t.date !== lastDay) { if (rows) rows += '</div>'; rows += `<div class="day">${dShort(t.date)}</div><div class="list">`; lastDay = t.date; }
     const hc = t.hint === 'Doppelt?' ? 'bad' : 'warn';
-    rows += `<button class="li tx${t.transfer ? ' muted' : ''}" data-act="txEdit" data-arg="${esc(t.id)}">${avatar(t)}<span class="main"><span class="t">${esc(t.payee || t.purpose || 'Ohne Namen')}</span><span class="s">${esc(t.cat)}${t.transfer ? ' · zählt nicht' : ''}${t.ref ? ' · ' + esc(t.ref) : ''}${t.note ? ' · ' + esc(t.note) : ''}${t.mood ? ' · ' + moodLabel(t.mood) : ''}</span>${t.hint ? `<span class="chip ${hc}">${esc(t.hint)}</span>` : ''}</span><span class="amt ${t.amount > 0 ? 'pos' : ''}"><span class="dir" aria-hidden="true">${t.amount > 0 ? '↑' : '↓'}</span>${fm(t.amount)}</span></button>`;
+    rows += `<button class="li tx${t.transfer ? ' muted' : ''}" data-act="txEdit" data-arg="${esc(t.id)}">${avatar(t)}<span class="main"><span class="t">${esc(t.payee || t.purpose || 'Ohne Namen')}</span><span class="s">${esc(t.cat)}${t.transfer ? ' · zählt nicht' : ''}${t.ref ? ' · ' + esc(t.ref) : ''}${t.note ? ' · ' + esc(t.note) : ''}${t.mood ? ' · ' + moodLabel(t.mood) : ''}</span>${t.hint ? `<span class="chip ${hc}">${esc(t.hint)}</span>` : ''}${isNew.has(t.id) ? '<span class="chip new">neu</span>' : ''}</span><span class="amt ${t.amount > 0 ? 'pos' : ''}"><span class="dir" aria-hidden="true">${t.amount > 0 ? '↑' : '↓'}</span>${fm(t.amount)}</span></button>`;
   });
   if (rows) rows += '</div>';
   if (ui.q && list.length) { const sum = list.filter(t => !t.transfer).reduce((a, t) => a + t.amount, 0); rows = `<p class="small mut">${list.length} Treffer · Summe ${fm(sum)}</p>` + rows; }
@@ -629,6 +703,8 @@ function catBreakdown(m) {
 }
 function viewTx(sub) {
   if (sub === 'hinweis') ui.filter = 'hinweis';
+  if (sub === 'neu') { ui.filter = 'neu'; history.replaceState(history.state, '', '#umsaetze'); }
+  const nNew = newTx().length;
   const m = ui.month || C.cur;
   const e = MP.monthEnd(m);
   const mlist = C.tx.filter(t => t.date >= m && t.date <= e);
@@ -639,14 +715,19 @@ function viewTx(sub) {
   <h1>Umsätze</h1>
   <input id="txQ" class="search" type="search" placeholder="Suchen: Name, Zweck, Betrag" value="${esc(ui.q || '')}" autocomplete="off">
   <p class="small" style="margin:-4px 0 12px"><a href="#import" class="linkplain">⬇︎ Kontoauszug (CSV) importieren ›</a></p>
-  ${ui.filter === 'hinweis' ? '' : `<div class="monthbar"><button class="iconbtn" data-act="mPrev" aria-label="Vormonat">‹</button><b>${monthName(m)}</b><button class="iconbtn" data-act="mNext" aria-label="Nächster Monat">›</button></div>
+  ${S.sync && S.sync.token ? `<p class="small mut upd-line">🔄 Automatisch: ${esc(lastPullTxt())} Zum Aktualisieren nach unten ziehen.</p>` : ''}
+  ${nNew ? `<div class="newbar"><button class="pill${ui.filter === 'neu' ? ' on' : ''}" data-act="filter" data-arg="neu" aria-pressed="${ui.filter === 'neu'}">✨ ${nNew} neu von der Bank</button><button class="linkbtn" data-act="seenAll">Alle gesehen ✓</button></div>` : ''}
+  ${ui.filter === 'hinweis' || ui.filter === 'neu' ? '' : `<div class="monthbar"><button class="iconbtn" data-act="mPrev" aria-label="Vormonat">‹</button><b>${monthName(m)}</b><button class="iconbtn" data-act="mNext" aria-label="Nächster Monat">›</button></div>
   <div class="sumrow"><div><span>Einnahmen</span><b>${fm0(inc)}</b></div><div><span>Ausgaben</span><b>${fm0(exp)}</b></div><div title="Einnahmen minus Ausgaben"><span>Übrig</span><b>${fm0(inc - exp)}</b></div></div>
-  ${catBreakdown(m)}`}
+  ${catBreakdown(m)}
+  ${merchantBox(m)}`}
   <div class="filters">${[['alle', 'Alle'], ['aus', 'Ausgaben'], ['ein', 'Einnahmen'], ['umb', 'Umbuchungen'], ['hinweis', 'Hinweise']].map(([k, l]) => `<button data-act="filter" data-arg="${k}" aria-pressed="${ui.filter === k}">${l}</button>`).join('')}</div>
   ${ui.filter === 'hinweis' ? '<p class="small mut">Alle Monate · nur Umsätze mit Hinweis (Kategorie fehlt, doppelt?). Zurück zur Monatsansicht: „Alle“.</p>' : ''}
   ${ui.cat ? `<p class="small"><span class="chip">${esc(ui.cat)}</span> <button class="linkbtn" data-act="catPick" data-arg="">Filter aufheben</button></p>` : ''}
+  ${ui.payee ? `<p class="small"><span class="chip">${esc(merchantName(ui.payee))}</span> <button class="linkbtn" data-act="payPick" data-arg="">Filter aufheben</button></p>` : ''}
+  ${ui.filter === 'neu' ? '<p class="small mut">Neu von der Bank, seit du zuletzt „Alle gesehen“ getippt hast.</p>' : ''}
   <div id="txRows">${rows}</div>
-  ${ui.q || ui.filter === 'hinweis' ? '' : monthsBox()}`;
+  ${ui.q || ui.filter === 'hinweis' || ui.filter === 'neu' ? '' : monthsBox()}`;
 }
 function monthsBox() {
   const last = C.months.slice(-4).reverse(); if (!last.length) return '';
@@ -791,7 +872,7 @@ function kuendSheet(idx) {
   });
 }
 
-// ---------- HILFE (Pilot-Hilfe, offline) ----------
+// ---------- HILFE (Häufige Fragen, offline; Teil von „Pilot“) ----------
 const HELP = [
   ['Wo finde ich etwas?', 'Oben auf Heute ins Suchfeld tippen (oder 🔍 oben rechts auf jeder Seite). Die Suche findet Buchungen, Abos, Einnahmen, Notizen, Hilfe und Einstellungen. Sie läuft nur auf deinem Gerät.', '#heute'],
   ['Was bedeutet die Zahl auf Heute?', 'So viel kannst du pro Tag bis Monatsende ausgeben. Fixkosten, Abos und Raten sind schon abgezogen.', '#heute'],
@@ -810,21 +891,17 @@ const HELP = [
   ['Wie komme ich zurück?', 'Zurück-Taste oben links. Als App: vom linken Rand nach rechts wischen.', ''],
   ['Was bedeuten die Abzeichen?', 'Kleine Erfolge, z. B. Tage ohne Impulskauf. Gefühl bei Käufen kannst du unter „Mehr Angaben“ eintragen.', '#mehr/erfolge'],
 ];
-function viewHelp() {
-  const q = (ui.hq || '').trim().toLowerCase();
-  const hits = q ? HELP.filter(h => fuzzyHit((h[0] + ' ' + h[1]).toLowerCase(), q)) : HELP;
-  return `<h1>Hilfe</h1>
-  <input id="helpQ" class="search" type="search" placeholder="Was möchtest du wissen? z. B. „kündigen“" value="${esc(ui.hq || '')}" autocomplete="off">
-  <div class="list" id="helpList">${hits.length ? hits.map(h => `<details class="faq"><summary>${esc(h[0])}</summary><p>${esc(h[1])}${h[2] ? ` <a href="${h[2]}">Hinführen ›</a>` : ''}</p></details>`).join('') : '<div class="empty">Dazu gibt es noch keine Antwort. Schreib deine Frage gern ins Feedback.</div>'}</div>
-  <p class="note">Die Hilfe funktioniert offline und schickt nichts weg.</p>`;
-}
-
 
 // ---------- SUCHE (eine Suche für alles) ----------
 // Oben auf „Heute“ und als 🔍 oben rechts auf jeder Seite. Findet Buchungen, Fixkosten/Abos, Einnahmen, Schulden, Ziele,
 // Limits, Regeln, Notizen, Hilfe und Seiten der App. Läuft nur auf diesem Gerät (offline), schickt nichts weg.
 const PAGES = [
-  ['Einstellungen', '#mehr/einstellungen', '⚙️', 'startkontostand stichtag puffer ruhig runden kontostand korrektur'],
+  ['Einstellungen', '#mehr/einstellungen', '⚙️', 'startkontostand stichtag puffer ruhig runden kontostand korrektur einstellung'],
+  ['Schriftgröße', '#mehr/einstellungen/schrift', '🔠', 'schrift schriftgröße text größer lesen lupe'],
+  ['Farbschema & Kontrast', '#mehr/einstellungen/anzeige', '👀', 'farbschema dunkel hell dunkelmodus nachtmodus kontrast farben anzeige'],
+  ['Bewegung & Rot vermeiden', '#mehr/einstellungen/fokus', '🧠', 'bewegung animation reduzieren rot vermeiden ampel orange startseite start öffnen'],
+  ['Löschen & Rückgängig', '#mehr/einstellungen/hinweise', '🔔', 'löschen nachfrage bestätigung rückgängig undo sekunden hinweis'],
+  ['Firmenlogos', '#mehr/einstellungen/logos', '🔒', 'logos firmenlogo symbol duckduckgo'],
   ['Kontostand korrigieren', '#mehr/einstellungen', '⚙️', 'kontostand stimmt nicht korrektur'],
   ['Backup & Daten', '#mehr/daten', '💾', 'backup sichern export datenschutz neu einrichten löschen daten'],
   ['Sync & Bankabruf', '#mehr/bank', '🔄', 'sync bank abruf passwort iphone pc gerät verbinden'],
@@ -838,8 +915,7 @@ const PAGES = [
   ['Stimmung & Erfolge', '#mehr/erfolge', '🏅', 'erfolge abzeichen stimmung serie'],
   ['Ausblick 30 Tage', '#ausblick', '🔭', 'ausblick vorschau abbuchung tiefster stand kalender'],
   ['Umsätze', '#umsaetze', '🧾', 'umsätze buchungen ausgaben monat'],
-  ['Hilfe', '#mehr/hilfe', '💬', 'hilfe fragen antworten'],
-  ['Wissen (Notizen)', '#mehr/wissen', '🧠', 'wissen notiz notizen'],
+  ['Pilot – Fragen, Hilfe, Notizen', '#mehr/pilot', '🧭', 'pilot hilfe fragen antworten wissen notiz notizen frag assistent ki'],
 ];
 function gPages(q) {
   const terms = wTerms(q);
@@ -856,9 +932,11 @@ function gResults(q) {
   if (!q) return `<p class="small mut" style="margin:4px 0 8px">Ein Wort oder eine Frage reicht. Zum Beispiel:</p>
     <div class="gchips">${['Welche Abos habe ich?', 'Miete', 'Backup', 'Limit'].map(x => `<button type="button" class="chip gq" data-gq="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
   const info = wSearch(q), tx = gTx(q), pages = gPages(q);
-  if (!info.length && !tx.length && !pages.length) return '<div class="empty">Nichts gefunden. Probier ein anderes Wort.</div>';
+  let P = null; try { P = pilotAsk(q); } catch (e) { console.error(e); }
+  const pRow = `<div class="list"><a class="li pask" href="#mehr/pilot" data-pq="${esc(q)}"><span class="pi" aria-hidden="true">🧭</span><span class="main"><span class="t">Pilot fragen: „${esc(q)}“</span>${P && P.intent !== 'wissen' ? `<span class="s">${esc(P.title)}</span>` : ''}</span><span aria-hidden="true">›</span></a></div>`;
+  if (!info.length && !tx.length && !pages.length) return pRow + '<div class="empty">Nichts gefunden. Probier ein anderes Wort.</div>';
   const txRow = t => `<button class="li" data-act="txEdit" data-arg="${esc(t.id)}">${avatar(t)}<span class="main"><span class="t">${esc(t.payee || t.purpose || 'Ohne Namen')}</span><span class="s">${dDE(t.date)} · ${esc(t.cat)}</span></span><span class="amt ${t.amount > 0 ? 'pos' : ''}">${fm(t.amount)}</span></button>`;
-  let h = '';
+  let h = pRow;
   if (info[0]) h += `<h2>Beste Antwort</h2><div class="list">${wRow(info[0], true)}</div>`;
   if (tx.length) h += `<h2>Buchungen <span class="chip">${tx.length}</span></h2><div class="list">${tx.slice(0, 4).map(txRow).join('')}</div>
     <button type="button" class="btn sec full" data-gtx style="margin-top:8px">${tx.length > 4 ? `Alle ${tx.length} Buchungen in Umsätze zeigen` : 'In Umsätze zeigen'}</button>`;
@@ -877,6 +955,7 @@ function searchSheet() {
     root.querySelector('#gForm').onsubmit = e => { e.preventDefault(); q.blur(); };
     root.onclick = e => {
       const c = e.target.closest('[data-gq]'); if (c) { q.value = c.dataset.gq; upd(); return; }
+      const pq = e.target.closest('[data-pq]'); if (pq) { ui.pq = pq.dataset.pq; pilotRemember(ui.pq); return; } // Link öffnet Pilot mit der Frage
       if (e.target.closest('[data-gtx]')) { ui.q = wTerms(q.value).join(' '); ui.filter = 'alle'; ui.cat = ''; closeSheet(); nav('#umsaetze'); return; }
       const el = e.target.closest('[data-act]'); if (!el) return;
       if (el.dataset.act === 'txEdit') txSheet(S.tx.find(t => t.id === el.dataset.arg));
@@ -886,7 +965,7 @@ function searchSheet() {
   });
 }
 
-// ---------- WISSEN (lokaler Wissensspeicher, offline, ohne KI) ----------
+// ---------- WISSEN (lokaler Wissensspeicher, offline, ohne KI; Teil von „Pilot“) ----------
 // Eigene Notizen liegen NUR auf diesem Gerät: eigener Speicher-Schlüssel, kein Sync, kein Server, kein Sprachmodell.
 // Die Suche liest zusätzlich Fixkosten, Einnahmen, Schulden, Ziele, Kategorien, Regeln und die Hilfe.
 // Bankumsätze werden bewusst NICHT durchsucht und nirgends hin geschickt (dafür gibt es die Suche unter „Umsätze“).
@@ -941,30 +1020,71 @@ function wRow(it, big) {
   if (it.act) return `<button class="li${big ? ' wbest' : ''}" data-act="wEdit" data-arg="${esc(it.act)}">${inner}</button>`;
   return it.href ? `<a class="li${big ? ' wbest' : ''}" href="${it.href}">${inner}</a>` : `<div class="li${big ? ' wbest' : ''}">${inner.replace('<span aria-hidden="true">›</span>', '')}</div>`;
 }
-function wResults() {
-  const q = (ui.wq || '').trim();
+// ---------- PILOT (ein Ort für Fragen, Hilfe, Wissen und Notizen; rechnet nur auf dem Gerät) ----------
+// Die Absichten (Ausgaben, Leistbarkeit, Tagesbudget, Abbuchungen, Abos, Schulden, Ziele, Vergleich) stecken in core.js (MP.pilot).
+// Bankumsätze werden nur zum Rechnen gelesen, nie gespeichert oder verschickt. Gemerkt werden nur die letzten 3 Fragen (auf dem Gerät).
+const PKEY = KEY + '.pilot';
+const P_EX = ['Wie viel darf ich heute ausgeben?', 'Was wird diese Woche abgebucht?', 'Kann ich mir 80 € leisten?', 'Welche Abos habe ich?'];
+function pilotLast() { try { const x = JSON.parse(localStorage.getItem(PKEY) || '{}'); return Array.isArray(x.last) ? x.last.slice(0, 3) : []; } catch (e) { return []; } }
+function pilotRemember(q) {
+  q = String(q || '').trim().slice(0, 120); if (!q) return;
+  try { localStorage.setItem(PKEY, JSON.stringify({ last: [q, ...pilotLast().filter(x => x.toLowerCase() !== q.toLowerCase())].slice(0, 3) })); } catch (e) { }
+}
+const pilotDb = () => (typeof window !== 'undefined' && window.CP_WISSEN && Array.isArray(window.CP_WISSEN.artikel)) ? window.CP_WISSEN : null; // fehlt die Datei, geht Pilot trotzdem
+function pilotExtra() {
+  return wItems().filter(it => it.src !== 'Notiz').map(it => ({ src: it.src, icon: it.icon, title: it.title, text: it.text, hay: it.hay, link: it.href ? { href: it.href } : {} }));
+}
+function pilotAsk(q) { return MP.pilot.ask(q, { state: S, c: C, notes: W.notes, extra: pilotExtra(), db: pilotDb() }); }
+const pRowHtml = (icon, label, sub, l) => {
+  const inner = `<span class="pi" aria-hidden="true">${esc(icon || '›')}</span><span class="main"><span class="t">${esc(label)}</span>${sub ? `<span class="s">${esc(sub)}</span>` : ''}</span><span aria-hidden="true">›</span>`;
+  if (l && l.href) return `<a class="li plink" href="${esc(l.href)}">${inner}</a>`;
+  if (l && l.act) return `<button type="button" class="li plink" data-act="${esc(l.act)}" data-arg="${esc(l.arg || '')}">${inner}</button>`;
+  return `<div class="li plink">${inner.replace('<span aria-hidden="true">›</span>', '')}</div>`;
+};
+function pilotOut() {
+  const q = (ui.pq || '').trim();
   if (!q) {
-    const notes = W.notes.slice().sort((a, b) => (b.mt || 0) - (a.mt || 0));
-    return `<h2>Deine Notizen</h2><div class="list">${notes.length ? notes.map(n => wRow({ src: 'Notiz', icon: '📝', title: n.title, text: n.text, act: n.id })).join('') : '<div class="empty">Noch keine Notizen. Leg z. B. „Vermieter-Kontakt“ oder „Kündigungsfristen“ an.</div>'}</div>`;
+    const last = pilotLast(), notes = W.notes.slice().sort((a, b) => (b.mt || 0) - (a.mt || 0));
+    const arts = ((pilotDb() || {}).artikel || []).filter(a => a && a.id && a.titel);
+    return `${last.length ? `<h2>Zuletzt gefragt</h2><div class="pchips">${last.map(x => `<button type="button" class="pchip sec" data-act="pAsk" data-arg="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : ''}
+    <h2>Deine Notizen</h2><div class="list" id="wissenList">${notes.length ? notes.map(n => wRow({ src: 'Notiz', icon: '📝', title: n.title, text: n.text, act: n.id })).join('') : '<div class="empty">Noch keine Notizen. Leg z. B. „Vermieter-Kontakt“ oder „Kündigungsfristen“ an.</div>'}</div>
+    <div class="acts"><button class="btn" data-act="wNew">+ Notiz</button><label class="btn sec" style="text-align:center">Textdatei laden<input type="file" id="wFile" accept=".txt,.md,text/plain,text/markdown" hidden></label></div>
+    <details class="card pfaq"><summary><b>Häufige Fragen</b></summary><div class="list" style="margin-top:10px">${HELP.map(h => `<details class="faq"><summary>${esc(h[0])}</summary><p>${esc(h[1])}${h[2] ? ` <a href="${h[2]}">Hinführen ›</a>` : ''}</p></details>`).join('')}</div>
+      ${arts.length ? `<div class="list">${arts.map(a => pRowHtml('📘', a.titel, a.thema, { act: 'pArt', arg: a.id })).join('')}</div>` : ''}</details>`;
   }
-  const hits = wSearch(q);
-  if (!hits.length) return '<div class="empty">Dazu habe ich nichts gefunden. Probier ein anderes Wort oder leg eine Notiz an.</div>';
-  return `<h2>Beste Antwort</h2><div class="list">${wRow(hits[0], true)}</div>${hits.length > 1 ? `<h2>Weitere Treffer</h2><div class="list">${hits.slice(1).map(h => wRow(h)).join('')}</div>` : ''}`;
+  let P = null;
+  try { P = pilotAsk(q); } catch (e) { console.error(e); }
+  if (!P) return '<div class="empty">Das habe ich nicht verstanden. Probier es mit anderen Worten.</div>';
+  return `<section class="pcard t-${esc(P.tone)}" aria-live="polite"><small class="plbl">Beste Antwort</small>
+    ${P.big ? `<div class="pbig">${esc(P.big)}</div>${P.bigLabel ? `<div class="pbl">${esc(P.bigLabel)}</div>` : ''}` : ''}
+    <p class="ptitle">${esc(P.title)}</p>${P.text ? `<p class="ptext">${esc(P.text)}</p>` : ''}</section>
+    ${P.links.length ? `<h2>Verknüpft</h2><div class="list" id="pLinks">${P.links.map(l => pRowHtml(l.icon, l.label, '', l)).join('')}</div>` : ''}
+    ${P.more.length ? `<details class="card pmore"><summary><b>Weitere Treffer</b> <span class="small mut">${P.more.length}</span></summary><div class="list" style="margin-top:10px">${P.more.map(h => pRowHtml(h.icon, h.title, h.text, h.link)).join('')}</div></details>` : ''}`;
 }
-function viewWissen() {
-  return `<h1>Wissen</h1>
-  <p class="mut small" style="margin-top:-6px">Deine Notizen. Frag einfach: „Wann kommt die Miete?“, „Welche Abos habe ich?“. Buchungen findest du mit 🔍 oben rechts.</p>
-  <input id="wissenQ" class="search" type="search" placeholder="Was möchtest du wissen?" value="${esc(ui.wq || '')}" autocomplete="off">
-  <div id="wissenList">${wResults()}</div>
-  <div class="acts"><button class="btn" data-act="wNew">+ Notiz</button><label class="btn sec" style="text-align:center">Textdatei laden<input type="file" id="wFile" accept=".txt,.md,text/plain,text/markdown" hidden></label></div>
-  <details class="card how" style="margin-top:12px"><summary><b>🔒 Wo liegt mein Wissen?</b></summary><ul class="small">
-    <li><b>Nur auf diesem Gerät.</b> Notizen werden nicht synchronisiert und an keinen Server und keine KI geschickt. Die Suche läuft auch offline.</li>
-    <li>Bankumsätze werden hier nicht durchsucht. Dafür gibt es die Suche unter „Umsätze“.</li>
+function viewPilot() {
+  return `<h1>Pilot</h1>
+  <form id="pilotForm" role="search" autocomplete="off"><input id="pilotQ" class="search pilot-q" type="search" enterkeyhint="search" placeholder="Frag mich etwas …" aria-label="Frag Pilot etwas" value="${esc(ui.pq || '')}"></form>
+  <div class="pchips"${(ui.pq || '').trim() ? ' hidden' : ''}>${P_EX.map(x => `<button type="button" class="pchip" data-act="pAsk" data-arg="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+  <div id="pilotOut">${pilotOut()}</div>
+  <p class="note pnote">🔒 Pilot rechnet nur auf deinem Gerät. Ohne Internet. Keine Rechts-, Steuer- oder Anlageberatung.</p>
+  <details class="card how"><summary><b>🔒 Wo liegen meine Notizen?</b></summary><ul class="small">
+    <li><b>Nur auf diesem Gerät.</b> Notizen werden nicht synchronisiert und an keinen Server und keine KI geschickt. Pilot funktioniert auch offline.</li>
+    <li>Für Antworten wie „Was hab ich bei Amazon ausgegeben?“ rechnet Pilot mit deinen Umsätzen, nur im Speicher des Geräts. Gemerkt werden nur deine letzten 3 Fragen.</li>
     <li>Bitte keine Passwörter, PINs oder TANs speichern.</li>
-    <li>Notizen sind nicht im normalen Backup. Sichere sie hier: <button class="btn sec" data-act="wExport" style="padding:4px 10px;min-height:0">Wissen exportieren</button> <label class="btn sec" style="padding:4px 10px;min-height:0">Wissen laden<input type="file" id="wImport" accept=".json,application/json" hidden></label></li>
+    <li>Notizen sind nicht im normalen Backup. Sichere sie hier: <button class="btn sec" data-act="wExport" style="padding:4px 10px;min-height:44px">Notizen exportieren</button> <label class="btn sec" style="padding:4px 10px;min-height:44px">Notizen laden<input type="file" id="wImport" accept=".json,application/json" hidden></label></li>
   </ul></details>
-  <p class="note">${W.notes.length} ${W.notes.length === 1 ? 'Notiz' : 'Notizen'} · Suche ohne Internet</p>`;
+  <p class="note">${W.notes.length} ${W.notes.length === 1 ? 'Notiz' : 'Notizen'} · funktioniert ohne Internet</p>`;
 }
+function pilotArt(id) {
+  const a = ((pilotDb() || {}).artikel || []).find(x => x && x.id === id); if (!a) return;
+  const links = (a.links || []).filter(l => l && /^#/.test(l.ziel || ''));
+  openSheet(`<p class="small mut" style="margin:0 0 4px">📘 ${esc(a.thema || 'Wissen')}</p><h2>${esc(a.titel)}</h2>
+    ${a.kurz ? `<p><b>${esc(a.kurz)}</b></p>` : ''}<p class="ptext">${esc(a.text || '')}</p>
+    ${links.length ? `<div class="list">${links.map(l => pRowHtml('›', l.label, '', { href: l.ziel })).join('')}</div>` : ''}
+    <p class="note">Allgemeine Info, keine Rechts-, Steuer- oder Anlageberatung. Hilfe gibt es z. B. bei der Verbraucherzentrale oder einer Schuldnerberatung.</p>
+    <div class="acts"><button type="button" class="btn sec" data-close>Schließen</button></div>`);
+}
+function pilotRender() { const o = $('#pilotOut'); if (o) { o.innerHTML = pilotOut(); wFileBind(); } const ch = $('#view > .pchips'); if (ch) ch.hidden = !!(ui.pq || '').trim(); } // Beispielfragen weg, sobald gefragt wird: Antwort bleibt oben sichtbar
 function wSheet(id, preset) {
   const n = W.notes.find(x => x.id === id) || { id: '', title: '', text: '', tags: '', ...(preset || {}) };
   const isNew = !n.id;
@@ -990,15 +1110,20 @@ function wSheet(id, preset) {
     };
   });
 }
-function wBind() {
-  const q = $('#wissenQ');
-  q.oninput = () => { ui.wq = q.value; $('#wissenList').innerHTML = wResults(); };
-  $('#wFile').onchange = async e => {
+function wFileBind() { // eigener Teil: die Notizenliste wird beim Tippen neu gezeichnet
+  const f = $('#wFile'); if (!f) return;
+  f.onchange = async e => {
     const file = e.target.files[0]; if (!file) return;
     if (file.size > 300000) { toast('Datei zu groß (max. 300 KB Text).'); return; }
     const text = (await file.text()).trim(); if (!text) { toast('Die Datei ist leer.'); return; }
     wSheet('', { title: file.name.replace(/\.(txt|md)$/i, ''), text });
   };
+}
+function wBind() {
+  const q = $('#pilotQ');
+  q.oninput = () => { ui.pq = q.value; pilotRender(); };
+  $('#pilotForm').onsubmit = e => { e.preventDefault(); pilotRemember(q.value); q.blur(); };
+  wFileBind();
   $('#wImport').onchange = async e => {
     try {
       const d = JSON.parse(await e.target.files[0].text()); if (!d || !Array.isArray(d.notes)) throw 0;
@@ -1123,6 +1248,106 @@ function erkAct(a, arg) {
   if (a === 'erkNo') { ERK.no[x.sig] = Date.now(); erkSave(); route(); toast('Ausgeblendet', () => { delete ERK.no[x.sig]; erkSave(); route(); }); }
   if (a === 'erkEdit') entSheet('recurring', -1, { name: x.name, type: x.type, cat: x.cat, amount: x.amount, interval: x.interval, first: x.first, _erk: x });
 }
+// ---------- Einstellungen: oben das Wichtigste, darunter eingeklappte Gruppen. Jede Änderung speichert sofort. ----------
+const START_TABS = { heute: 'Heute', umsaetze: 'Umsätze', ausblick: 'Ausblick' };
+function setSwitch(name, on, title, sub, keys) {
+  return `<label class="setrow" data-k="${esc(keys)}"><span class="st"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span><input type="checkbox" class="sw" role="switch" name="${name}" data-set="${name}" ${on ? 'checked' : ''}></label>`;
+}
+function setSeg(name, val, opts, title, keys) {
+  return `<fieldset class="setrow segrow" data-k="${esc(keys)}"><legend>${title}</legend><div class="setseg">${Object.entries(opts).map(([k, t]) => `<label><input type="radio" name="${name}" value="${k}" data-set="${name}" ${String(val) === k ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>`;
+}
+function setGroup(id, icon, title, summary, keys, body) {
+  return `<details class="card setgrp" data-grp="${id}" data-k="${esc(keys)}" ${ui.setOpen && ui.setOpen[id] ? 'open' : ''}><summary><span class="gi" aria-hidden="true">${icon}</span><span class="gt"><b>${title}</b><small>${summary}</small></span></summary><div class="gb">${body}</div></details>`;
+}
+function viewSettings() {
+  const st = S.settings, g = GER, lo = logosOn(), undo = st.undoSec === 20 ? 20 : 10;
+  const moneyOpen = !st.startDate || (ui.setOpen && ui.setOpen.konto);
+  return `<h1>Einstellungen</h1>
+  <input id="setQ" class="search" type="search" placeholder="Einstellung suchen" aria-label="Einstellung suchen" value="${esc(ui.setQ || '')}" autocomplete="off">
+  <p id="setNone" class="empty card" hidden>Nichts gefunden. Probier ein anderes Wort.</p>
+  <details class="card setgrp set-main" data-grp="konto" data-k="kontostand stichtag startkontostand puffer sicherheitspuffer start geld" ${moneyOpen ? 'open' : ''}>
+    <summary><span class="gi" aria-hidden="true">🏦</span><span class="gt"><b>Kontostand & Puffer</b><small>${st.startDate ? `${esc(fm0(st.startBalance))} am ${dDE(st.startDate)} · Puffer ${esc(fm0(st.buffer))}` : 'Noch nicht eingerichtet'}</small></span></summary>
+    <form id="setForm" class="gb">
+      <label class="f"><span>Kontostand am Stichtag (€)</span><input name="startBalance" inputmode="decimal" value="${esc(String(st.startBalance).replace('.', ','))}"><small>Wie viel war an diesem Tag auf dem Konto?</small></label>
+      <label class="f"><span>Stichtag</span><input type="date" name="startDate" value="${esc(st.startDate)}"><small>Ab diesem Tag zählen Umsätze.</small></label>
+      <label class="f"><span>Sicherheitspuffer (€)</span><input name="buffer" inputmode="decimal" value="${esc(String(st.buffer).replace('.', ','))}"><small>Darunter wird die Ampel gelb.</small></label>
+      <button class="btn full">Speichern</button>
+    </form>
+  </details>
+  <div class="card setcard">${setSwitch('calm', st.calm, '🌙 Ruhig-Modus', '„Heute“ zeigt nur einen Satz.', 'ruhig modus ruhe einfach weniger fokus')}</div>
+  <div class="card setcard">${setSeg('fs', g.fs, FS_TXT, '🔠 Schriftgröße', 'schrift schriftgröße text größer lesen groß anzeige')}</div>
+  ${setGroup('anzeige', '👀', 'Anzeige', `${THEME_TXT[g.theme]} · Kontrast ${g.kontrast ? 'hoch' : 'normal'}`, 'anzeige farben aussehen',
+    setSeg('theme', g.theme, THEME_TXT, 'Farbschema', 'farbschema dunkel hell dunkelmodus nachtmodus automatisch farben')
+    + setSwitch('kontrast', g.kontrast, 'Hoher Kontrast', 'Dunklere Schrift, klarere Ränder.', 'kontrast hoher sehen lesen')
+    + `<div data-k="zurücksetzen standard reset anzeige schrift farben"><button type="button" class="btn sec full" data-act="gerReset">Anzeige auf Standard zurücksetzen</button><p class="note">Schrift, Farben, Kontrast, Bewegung und Rot. Gilt für dieses Gerät.</p></div>`)}
+  ${setGroup('fokus', '🧠', 'Fokus & Ruhe', `Start: ${START_TABS[st.startTab] || 'Heute'} · ${g.bewegung ? 'wenig Bewegung' : 'mit Bewegung'}${g.keinRot ? ' · ohne Rot' : ''}`, 'fokus ruhe adhs konzentration',
+    setSeg('startTab', START_TABS[st.startTab] ? st.startTab : 'heute', START_TABS, 'Beim Öffnen starten mit', 'startseite start öffnen tab beginnen heute umsätze ausblick')
+    + setSwitch('bewegung', g.bewegung, 'Bewegung reduzieren', 'Keine Animationen. Gilt für dieses Gerät.', 'bewegung animation reduzieren wackeln übergang')
+    + setSwitch('keinRot', g.keinRot, 'Rot vermeiden', 'Warnungen in ruhigem Orange statt Rot.', 'rot vermeiden ampel orange farbe warnung stress'))}
+  ${setGroup('hinweise', '🔔', 'Hinweise & Rückgängig', `Rückgängig ${undo} s · ${st.confirmDel === false ? 'Löschen sofort' : 'mit Nachfrage'}`, 'hinweise meldung sicherheit',
+    setSeg('undoSec', undo, { 10: '10 Sekunden', 20: '20 Sekunden' }, '„Rückgängig“ zeigen für', 'rückgängig undo sekunden zeit dauer')
+    + setSwitch('confirmDel', st.confirmDel !== false, 'Vor dem Löschen nachfragen', '„Wirklich löschen?“ als zweiter Tipp.', 'löschen nachfrage bestätigung sicher fragen'))}
+  ${setGroup('geld', '💶', 'Geld & Budget', `${st.round ? 'Ganze Euro' : 'Mit Cent'} · Korrektur`, 'geld budget euro betrag',
+    setSwitch('round', st.round, 'Beträge runden', 'Ganze Euro statt Cent.', 'runden beträge cent euro ganze')
+    + `<form id="corrForm" data-k="kontostand stimmt nicht korrektur korrigieren abgleich echter"><label class="f"><span>Kontostand stimmt nicht? Echter Stand heute (€)</span><input name="real" inputmode="decimal" placeholder="${esc(fm(C.M.close))}"><small>Die Differenz wird als Korrektur gebucht.</small></label>
+      <button class="btn sec full">Korrigieren</button></form>
+    <a class="btn sec full setlink" href="#mehr/categories" data-k="kategorien limits budget töpfe">Kategorien & Limits ›</a>`)}
+  ${setGroup('daten', '🔒', 'Datenschutz & Gerät', `Logos ${lo ? 'an' : 'aus'} · Backup, Sync`, 'datenschutz gerät privat sicherheit',
+    `<a class="btn sec full setlink" href="#mehr/daten" data-k="backup daten sichern export neu">Backup & Daten ›</a>
+    <a class="btn sec full setlink" href="#mehr/bank" data-k="sync bank passwort iphone pc gerät">Sync & Bankabruf ›</a>`)}`;
+}
+// Suche in den Einstellungen: blendet Unpassendes aus und klappt passende Gruppen auf (nur auf dem Gerät)
+function setFilter() {
+  const terms = (ui.setQ || '').toLowerCase().split(/\s+/).filter(x => x.length >= 2);
+  const hay = el => ((el.dataset.k || '') + ' ' + el.textContent).toLowerCase();
+  let any = false;
+  $('#view').querySelectorAll('.setgrp, .setcard').forEach(box => {
+    const rows = [...box.querySelectorAll(':scope > .gb > *, :scope > .setrow')];
+    const head = box.querySelector(':scope > summary .gt b, :scope > .setrow');
+    if (!terms.length) {
+      box.hidden = false; rows.forEach(r => { r.hidden = false; });
+      if (box.tagName === 'DETAILS') box.open = !!(ui.setOpen && ui.setOpen[box.dataset.grp]) || (box.dataset.grp === 'konto' && !S.settings.startDate);
+      any = true; return;
+    }
+    const headHit = !!head && terms.every(t => ((box.dataset.k || '') + ' ' + head.textContent).toLowerCase().includes(t));
+    let n = 0; rows.forEach(r => { r.hidden = !(headHit || terms.every(t => hay(r).includes(t))); if (!r.hidden) n++; });
+    box.hidden = !(headHit || n); if (!box.hidden) any = true;
+    if (box.tagName === 'DETAILS' && !box.hidden) box.open = true;
+  });
+  $('#setNone').hidden = any;
+}
+function setChange(inp) {
+  const k = inp.dataset.set, v = inp.type === 'checkbox' ? inp.checked : inp.value;
+  if (k in GER_STD) { GER[k] = typeof GER_STD[k] === 'boolean' ? !!v : v; gerSave(); gerApply(); }
+  else if (k === 'logos') { try { localStorage.setItem(LOGO_KEY, v ? 'an' : 'aus'); } catch (e) { } }
+  else {
+    S.settings[k] = k === 'undoSec' ? +v : v;
+    if (k === 'calm') { S.settings.viewChosen = true; ui.showAll = false; }
+    save();
+  }
+  route();
+  const n = $('#view').querySelector(`[data-set="${k}"]${inp.type === 'radio' ? `[value="${v}"]` : ''}`);
+  if (n) n.focus({ preventScroll: true });
+  toast('Gespeichert ✓');
+}
+function bindSettings() {
+  const view = $('#view'), q = $('#setQ');
+  q.oninput = () => { ui.setQ = q.value; setFilter(); };
+  setFilter();
+  view.querySelectorAll('details.setgrp').forEach(d => { d.ontoggle = () => { if (!(ui.setQ || '').trim()) ui.setOpen = { ...(ui.setOpen || {}), [d.dataset.grp]: d.open }; }; });
+  view.querySelectorAll('[data-set]').forEach(inp => { inp.onchange = () => setChange(inp); });
+  $('#setForm').onsubmit = e => {
+    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+    S.settings = { ...S.settings, startBalance: num(f.startBalance), startDate: f.startDate || '', buffer: num(f.buffer), testDate: '' };
+    ui.setOpen = { ...(ui.setOpen || {}), konto: false };
+    refresh(); toast('Gespeichert ✓');
+  };
+  $('#corrForm').onsubmit = e => {
+    e.preventDefault(); const real = new FormData(e.target).get('real'); if (!real) return;
+    const diff = MP.round2(num(real) - C.M.close); if (!diff) { toast('Stimmt schon.'); return; }
+    S.corrections.push({ id: MP.uid(), month: C.now, amount: diff, note: 'Abgleich Kontostand' }); refresh(); toast(`Korrektur ${fm(diff)} gebucht`);
+  };
+}
 function viewMore(sub) {
   if (sub && ENT[sub]) {
     const E = ENT[sub], arr = S[sub];
@@ -1132,25 +1357,8 @@ function viewMore(sub) {
     <button class="btn full" data-act="entNew" data-arg="${sub}">+ Neu</button>`;
   }
   if (sub === 'erfolge') return viewErfolge();
-  if (sub === 'hilfe') return viewHelp();
-  if (sub === 'wissen') return viewWissen();
-  if (sub === 'einstellungen') {
-    const st = S.settings;
-    return `<h1>Einstellungen</h1>
-    <form id="setForm" class="card">
-      <label class="f"><span>Kontostand am Stichtag (€)</span><input name="startBalance" inputmode="decimal" value="${esc(String(st.startBalance).replace('.', ','))}"><small>Wie viel war am Stichtag auf dem Konto?</small></label>
-      <label class="f"><span>Stichtag</span><input type="date" name="startDate" value="${esc(st.startDate)}"><small>Ab diesem Tag zählen Umsätze für den Kontostand.</small></label>
-      <label class="f"><span>Sicherheitspuffer (€)</span><input name="buffer" inputmode="decimal" value="${esc(String(st.buffer).replace('.', ','))}"><small>Darunter springt die Ampel auf Gelb.</small></label>
-      <label class="f check"><input type="checkbox" name="calm" ${st.calm ? 'checked' : ''}> <span>Ruhig-Modus: „Heute“ zeigt nur einen Satz</span></label>
-      <label class="f check"><input type="checkbox" name="round" ${st.round ? 'checked' : ''}> <span>Beträge runden: ganze Euro statt Cent</span></label>
-      <button class="btn full">Speichern</button>
-    </form>
-    <h2>Kontostand stimmt nicht?</h2>
-    <form id="corrForm" class="card">
-      <label class="f"><span>Echter Kontostand heute (€)</span><input name="real" inputmode="decimal" placeholder="${esc(fm(C.M.close))}"><small>CentPilot bucht die Differenz als Korrektur in diesen Monat.</small></label>
-      <button class="btn sec full">Korrigieren</button>
-    </form>`;
-  }
+  if (sub === 'pilot') return viewPilot();
+  if (sub === 'einstellungen') return viewSettings();
   if (sub === 'bank') {
     return `<a href="#mehr" class="small" style="color:var(--accInk);text-decoration:none">‹ Mehr</a><h1>Bankabruf & Sync</h1>
     <div class="card"><p><b>In der Beta ausgeschaltet.</b></p><p class="small mut">Die Beta sendet nichts an einen Server. Eigene Umsätze trägst du per Hand ein (+) oder lädst eine CSV-Datei aus deinem Online-Banking (<a href="#import">Import</a>). Automatischer Bankabruf und Geräteabgleich sind für später geplant.</p></div>`;
@@ -1177,8 +1385,7 @@ function viewMore(sub) {
     ['#mehr/debts', '🏦', 'Schulden', `${S.debts.length} · Rest ${fm0(C.debts.reduce((a, d) => a + d.rest, 0))}`],
     ['#mehr/erfolge', '🏅', 'Stimmung & Erfolge', 'Serien, Abzeichen'],
     ['#import', '⬇️', 'Kontoauszug importieren', 'CSV aus dem Online-Banking'],
-    ['#mehr/hilfe', '💬', 'Hilfe', 'Fragen & Antworten'],
-    ['#mehr/wissen', '🧠', 'Wissen', W.notes.length ? `${W.notes.length} ${W.notes.length === 1 ? 'Notiz' : 'Notizen'} · offline suchen` : 'Notizen & Suche, offline'],
+    ['#mehr/pilot', '🧭', 'Pilot', W.notes.length ? `Fragen, Hilfe, ${W.notes.length} ${W.notes.length === 1 ? 'Notiz' : 'Notizen'}` : 'Fragen, Hilfe, Notizen'],
   ];
   const main = ['recurring', 'incomes', 'goals', 'erfolge', 'debts'];
   return `<h1>Mehr</h1>
@@ -1327,7 +1534,7 @@ function txSheet(t) {
     };
     const del = root.querySelector('[data-del]');
     if (del) del.onclick = () => {
-      if (del.dataset.sure) { const gone = S.tx.find(x => x.id === t.id); S.tx = S.tx.filter(x => x.id !== t.id); tomb(t.id); closeSheet(); refresh(); toast('Gelöscht', () => { untomb(gone.id); S.tx.push({ ...gone, mt: Date.now() }); refresh(); toast('Wiederhergestellt ✓'); }); }
+      if (del.dataset.sure || S.settings.confirmDel === false) { const gone = S.tx.find(x => x.id === t.id); S.tx = S.tx.filter(x => x.id !== t.id); tomb(t.id); closeSheet(); refresh(); toast('Gelöscht', () => { untomb(gone.id); S.tx.push({ ...gone, mt: Date.now() }); refresh(); toast('Wiederhergestellt ✓'); }); }
       else { del.dataset.sure = 1; del.textContent = 'Wirklich löschen?'; }
     };
   };
@@ -1386,7 +1593,7 @@ function entSheet(kind, idx, preset) {
     if (kb) kb.onclick = () => { closeSheet(); kuendSheet(idx); };
     const del = root.querySelector('[data-del]');
     if (del) del.onclick = () => {
-      if (del.dataset.sure) { const gone = S[kind].splice(idx, 1)[0]; if (gone && gone.id) tomb(gone.id); if (kind === 'recurring') erkForget(gone); closeSheet(); refresh(); toast('Gelöscht', () => { if (gone.id) untomb(gone.id); S[kind].splice(Math.min(idx, S[kind].length), 0, gone.id ? { ...gone, mt: Date.now() } : gone); refresh(); toast('Wiederhergestellt ✓'); }); }
+      if (del.dataset.sure || S.settings.confirmDel === false) { const gone = S[kind].splice(idx, 1)[0]; if (gone && gone.id) tomb(gone.id); if (kind === 'recurring') erkForget(gone); closeSheet(); refresh(); toast('Gelöscht', () => { if (gone.id) untomb(gone.id); S[kind].splice(Math.min(idx, S[kind].length), 0, gone.id ? { ...gone, mt: Date.now() } : gone); refresh(); toast('Wiederhergestellt ✓'); }); }
       else { del.dataset.sure = 1; del.textContent = 'Wirklich löschen?'; }
     };
     const up = root.querySelector('[data-up]');
@@ -1409,14 +1616,23 @@ function wishSheet(id) {
 // ---------- Ereignisse ----------
 function bind(v, sub) {
   const view = $('#view');
+  const deck = $('#calmDeck');
+  if (deck) {
+    const w = () => deck.clientWidth || 1;
+    if (ui.calmIdx) deck.scrollLeft = ui.calmIdx * w();
+    deck.onscroll = () => { const i = Math.round(deck.scrollLeft / w()); if (i === ui.calmIdx) return; ui.calmIdx = i; document.querySelectorAll('.dots i').forEach((d, k) => d.classList.toggle('on', k === i)); };
+  }
   view.onclick = e => {
     const el = e.target.closest('[data-act]'); if (!el) return;
     const a = el.dataset.act, arg = el.dataset.arg;
     if (el.tagName === 'A' && ['aboNew', 'wishOpen', 'incBook', 'entEdit', 'todoJump'].includes(a)) e.preventDefault();
     if (ui.homeLong && Date.now() - ui.homeLong < 250) { ui.homeLong = 0; e.preventDefault(); return; } // Klick direkt beim Loslassen nach langem Drücken ignorieren
     if (a === 'search') { searchSheet(); return; }
+    if (a === 'gerReset') { GER = { ...GER_STD }; gerSave(); gerApply(); route(); toast('Anzeige auf Standard ✓'); return; }
+    if (a === 'authShow') { MP.authCode(S.sync.token).then(code => { $('#authOut').innerHTML = `<label class="f"><span>Anmelde-Code (nicht weitergeben)</span><input readonly value="${esc(code)}"></label><div class="acts"><button type="button" class="btn sec" data-act="authCopy" data-arg="${esc(code)}">Kopieren</button></div>`; }).catch(e => toast(e.message)); return; }
+    if (a === 'authCopy') { navigator.clipboard.writeText(arg).then(() => toast('Kopiert ✓'), () => toast('Bitte den Code markieren und kopieren.')); return; }
     if (a === 'logos') { try { localStorage.setItem(LOGO_KEY, logosOn() ? 'aus' : 'an'); } catch (e) { } route(); toast(logosOn() ? 'Logos an' : 'Logos aus'); return; }
-    if (a === 'todoJump') { const h = $('#todoH'); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' }); else homeAct('hbOpen', 'todo'); return; }
+    if (a === 'todoJump') { const h = $('#todoH'); if (h) h.scrollIntoView({ behavior: scrollArt(), block: 'start' }); else homeAct('hbOpen', 'todo'); return; }
     if (a.startsWith('hb')) { e.preventDefault(); homeAct(a, arg); return; }
     if (a.startsWith('erk')) { erkAct(a, arg); return; }
     if (a === 'txEdit') txSheet(S.tx.find(t => t.id === arg));
@@ -1446,6 +1662,9 @@ function bind(v, sub) {
     if (a === 'calmBack') { ui.showAll = false; route(); window.scrollTo(0, 0); }
     if (a === 'mood') { const [id, m] = arg.split('|'); const t = S.tx.find(x => x.id === id); if (t) { t.mood = t.mood === m ? '' : m; t.mt = Date.now(); refresh(); } }
     if (a === 'catPick') { ui.cat = ui.cat === arg ? '' : arg; ui.catOpen = true; route(); }
+    if (a === 'payPick') { ui.payee = ui.payee === arg ? '' : arg; ui.payOpen = true; route(); }
+    if (a === 'payJump') { e.preventDefault(); ui.payee = arg; ui.payOpen = true; ui.filter = 'alle'; ui.month = null; nav('#umsaetze'); return; }
+    if (a === 'seenAll') { markSeen(); if (ui.filter === 'neu') ui.filter = 'alle'; route(); toast('Alles gesehen ✓'); }
     if (a === 'impCancel') { ui.imp = null; route(); }
     if (a === 'impGo') {
       const n = ui.impFresh.length;
@@ -1454,6 +1673,10 @@ function bind(v, sub) {
       if (!S.settings.startDate) { const minD = ui.impFresh.reduce((m, t) => t.date < m ? t.date : m, C.now); S.settings.startDate = MP.monthStart(minD); }
       ui.imp = null; nav('#heute'); refresh(); toast(`${n} Umsätze übernommen ✓`);
     }
+    if (a === 'pAsk') { ui.pq = arg; pilotRemember(arg); const q = $('#pilotQ'); if (q) q.value = arg; pilotRender(); window.scrollTo(0, 0); return; }
+    if (a === 'pArt') { pilotArt(arg); return; }
+    if (a === 'pKuend') { kuendSheet(+arg); return; }
+    if (a === 'pTx') { const [k, val, m] = arg.split('|'); ui.filter = k === 'q' && !val ? 'aus' : 'alle'; ui.cat = k === 'cat' ? val : ''; ui.q = k === 'q' ? val : ''; ui.month = m || null; nav('#umsaetze'); return; }
     if (a === 'wNew') wSheet('');
     if (a === 'wEdit') wSheet(arg);
     if (a === 'wExport') wExport();
@@ -1496,24 +1719,10 @@ function bind(v, sub) {
     };
     $('#view').querySelectorAll('[data-map]').forEach(s => s.onchange = () => { ui.imp.map[s.dataset.map] = +s.value; route(); });
   }
-  if (v === 'mehr' && sub === 'hilfe') {
-    const hq = $('#helpQ'); hq.oninput = () => { ui.hq = hq.value; const pos = hq.selectionStart; route(); const n = $('#helpQ'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { } };
-  }
-  if (v === 'mehr' && sub === 'wissen') wBind();
-  if (v === 'mehr' && sub === 'einstellungen') {
-    $('#setForm').onsubmit = e => {
-      e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
-      S.settings = { ...S.settings, startBalance: num(f.startBalance), startDate: f.startDate || '', buffer: num(f.buffer), testDate: '', calm: f.calm === 'on', round: f.round === 'on', viewChosen: true };
-      refresh(); toast('Gespeichert ✓');
-    };
-    $('#corrForm').onsubmit = e => {
-      e.preventDefault(); const real = new FormData(e.target).get('real'); if (!real) return;
-      const diff = MP.round2(num(real) - C.M.close); if (!diff) { toast('Stimmt schon.'); return; }
-      S.corrections.push({ id: MP.uid(), month: C.now, amount: diff, note: 'Abgleich Kontostand' }); refresh(); toast(`Korrektur ${fm(diff)} gebucht`);
-    };
-  }
+  if (v === 'mehr' && sub === 'pilot') wBind();
+  if (v === 'mehr' && sub === 'einstellungen') bindSettings();
   if (v === 'mehr' && sub === 'bank') {
-    if ($('#tokForm')) $('#tokForm').onsubmit = async e => { e.preventDefault(); S.sync = { ...(S.sync || {}), token: new FormData(e.target).get('token').trim() }; saveLocal(); await syncStatus(true); await pollCloud(true); route(); toast('Gespeichert ✓'); };
+    if ($('#tokForm')) $('#tokForm').onsubmit = async e => { e.preventDefault(); legacyAuth = false; S.sync = { ...(S.sync || {}), token: new FormData(e.target).get('token').trim() }; saveLocal(); await syncStatus(true); await pollCloud(true); route(); toast('Gespeichert ✓'); };
     const q = $('#bankQ');
     if (q) q.oninput = async () => {
       const term = q.value.trim().toLowerCase(); const box = $('#bankList');
@@ -1593,6 +1802,8 @@ function setupSheet() {
   });
 }
 
+// Einstellung „Beim Öffnen starten mit“: nur beim frischen Öffnen, nicht beim Neuladen einer Seite
+if (!history.state && !S.welcome && ['', '#heute'].includes(location.hash) && START_TABS[S.settings.startTab] && S.settings.startTab !== 'heute') history.replaceState({ mp: 0 }, '', '#' + S.settings.startTab);
 route();
 if (S.welcome) welcome();
 boot();

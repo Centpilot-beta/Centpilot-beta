@@ -145,7 +145,9 @@ js = cut(js, "function kiBox() {", "async function kiCheck() {", "function kiBox
 // Firmenlogos würden fremde Server abfragen: in der Beta nur Buchstaben in Markenfarbe
 js = rep(js, "const logosOn = () => { try { return localStorage.getItem(LOGO_KEY) !== 'aus'; } catch (e) { return true; } };", "const logosOn = () => false; // Beta: keine Logos aus dem Internet", 'Logos aus');
 js = rep(js, 'https://icons.duckduckgo.com/ip3/', '', 'Logo-Adresse');
-js = cut(js, '    <div class="card"><b>Firmenlogos</b>', '    <h2>Kontostand stimmt nicht?</h2>', '', 'Logo-Schalter');
+// Logo-Schalter in „Datenschutz & Gerät“ (Live v0.17.5): in der Beta fest aus, Schalter entfällt.
+{ const a = js.indexOf("    setSwitch('logos', lo,"); if (a < 0) throw new Error('Patch "Logo-Schalter" passt nicht.'); const b = js.indexOf('\n', a) + 1; n++; js = js.slice(0, a) + js.slice(b); }
+js = rep(js, "\n    + `<a class=\"btn sec full setlink\" href=\"#mehr/daten\"", "\n    `<a class=\"btn sec full setlink\" href=\"#mehr/daten\"", 'Logo-Schalter: Verkettung');
 // Verbotenes darf nicht übrig bleiben (Datenschutz-Scan prüft zusätzlich)
 for (const bad of [/supabase/i, /SYNC_URL/, /x-mp-token/, /\bfetch\s*\(/, /SpeechRecognition\s*\|\|/, /linkSheet/]) if (bad.test(js)) throw new Error('In der Beta verboten: ' + bad);
 js = rep(js, "async function boot() { if (!S.welcome && !S.betaOk) welcome(); }", maint + "async function boot() { if (await maintenanceCheck()) return; if (!S.welcome && !S.betaOk) welcome(); }", 'Wartung beim Start');

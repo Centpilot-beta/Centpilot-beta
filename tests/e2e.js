@@ -85,7 +85,7 @@ const server = http.createServer((req, res) => {
   check((await page.textContent('#view')).includes('850'), 'Daten bleiben nach Zustimmung erhalten');
 
   const keys = await page.evaluate(() => Object.keys(localStorage));
-  check(keys.length === 1 && keys[0] === 'moneypilot.public-beta.v1', 'Nur ein lokaler Speicher-Schlüssel');
+  check(keys.length >= 1 && keys.every(k => k === 'moneypilot.public-beta.v1' || k.startsWith('moneypilot.public-beta.v1.')), 'Nur lokale Speicher-Schlüssel dieser Beta');
   check(await page.evaluate(() => document.cookie === ''), 'Keine Cookies');
 
   await page.goto(U + 'feedback.html');

@@ -14,7 +14,7 @@ const extra = fs.existsSync(path.join(root, 'tools/extra-patches.json')) ? JSON.
 let src = live;
 if (extra.length) {
   src = fs.mkdtempSync(path.join(os.tmpdir(), 'cp-beta-'));
-  for (const f of ['app.js', 'app.css', 'core.js', 'index.html', 'wartung.html', 'wartung.json']) fs.copyFileSync(path.join(live, f), path.join(src, f));
+  for (const f of ['app.js', 'app.css', 'core.js', 'index.html', 'sw.js', 'wartung.html', 'wartung.json']) fs.copyFileSync(path.join(live, f), path.join(src, f));
   for (const p of extra) {
     try { execFileSync('git', ['apply', '--whitespace=nowarn', path.join(live, 'tools/dev-patches', p)], { cwd: src, stdio: 'pipe' }); }
     catch (e) { throw new Error('Zusatz-Patch passt nicht: ' + p + '\n' + String(e.stderr || e.message)); }
@@ -154,6 +154,8 @@ js = rep(js, "async function boot() { if (!S.welcome && !S.betaOk) welcome(); }"
 js = rep(js, '<button class="btn" onclick="location.reload()">Nochmal versuchen</button>', '<a class="btn" href="./">Nochmal versuchen</a>', 'Wartung Knopf ohne Inline-Skript');
 fs.writeFileSync(path.join(root, 'app/app.js'), js);
 fs.writeFileSync(path.join(root, 'app/core.js'), read('core.js'));
+// Tarif-Seite (Patch 30-tarif): Lizenz-Kern ohne Netz. Flags aus = Beta, alles frei, keine Preise, keine Kaufknöpfe.
+if (js.includes('function viewTarif()')) fs.writeFileSync(path.join(root, 'app/license.js'), fs.readFileSync(path.join(live, 'billing/license.js'), 'utf8').replace('in Deno/Supabase (import', 'auf dem Server (import'));
 // Wartungsseite für die Beta: strenge CSP, kein Inline-Skript
 let wart = read('wartung.html');
 wart = rep(wart, '<meta name="robots" content="noindex">', '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; connect-src \'self\'; base-uri \'none\'; form-action \'none\'">\n<meta name="robots" content="noindex">', 'Wartung CSP');

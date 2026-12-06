@@ -1,5 +1,9 @@
 # Änderungen
 
+## Beta 1.11 – 06.12.2026 (Stand Live v0.17.7)
+- Neu: Mehr → „Mein Tarif“. Zeigt „Beta – alle Funktionen frei, ohne Kosten“. Keine Preise, keine Kaufknöpfe, nichts gesperrt
+- Aus Live v0.17.6/0.17.7: Umsätze als CSV (Excel) exportieren, besser lesbare Ergebnis-Texte, Design-Feinschliff
+
 ## Beta 1.9 – 04.12.2026 (Stand Live v0.16.0)
 - Eine Suche für alles: Suchfeld oben auf „Heute“ und 🔍 oben rechts (Buchungen, Abos, Notizen, Hilfe, Seiten)
 - Aufgeräumt: „Mehr“ ohne doppelte Ausblick-Kachel, Monatsübersicht unter „Umsätze“, kompaktere Ansicht

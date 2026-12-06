@@ -1,4 +1,4 @@
-/* CentPilot BETA – erzeugt von tools/build-app.mjs aus Live-App v0.17.5. Nicht von Hand ändern.
+/* CentPilot BETA – erzeugt von tools/build-app.mjs aus Live-App v0.17.7. Nicht von Hand ändern.
    Kein Server, kein Bankabruf, kein Gerätesync, keine Browser-Spracherkennung. Daten bleiben im Browser des Testers. */
 {
 const KEY = 'moneypilot.public-beta.v1';
@@ -89,6 +89,14 @@ function erkLoad() { try { const x = JSON.parse(localStorage.getItem(ERK_KEY) ||
 const ERK = erkLoad();
 function erkSave() { try { localStorage.setItem(ERK_KEY, JSON.stringify(ERK)); } catch (e) { } }
 let SUG = [];
+// ---------- Tarif (Free / Plus / Lifetime), vorbereitet, standardmäßig AUS ----------
+// Lizenz-Kern: license.js (CPL). Solange die Flags aus sind, ist alles frei wie bisher (CPL.can → true).
+// Kauf, Konten und Server folgen erst nach Toms Freigabe. Keine echten Zahlungen.
+const CPL_PUB = {"kty":"EC","crv":"P-256","x":"VLr6YN_R0p-TmPlSktV-154eRW3AUgvOrK4sxjA8m6o","y":"8CyhgR7w-mZbZDf7FOOBlEObbKX9vP9qyyzVewEJajs"}; // öffentlicher Schlüssel für Lizenz-Token (Projekt centpilot-prod), der private liegt nur als Secret auf dem Server
+let LIC = null;
+if (window.CPL && CPL_PUB) CPL.verifyToken(localStorage.getItem(KEY + '.lizenz'), CPL_PUB).then(l => { LIC = l; }).catch(() => { LIC = null; });
+const darf = (f, n) => !window.CPL || CPL.can(f, LIC, n);
+function plusHinweis(f) { const n = (window.CPL && CPL.FEATURES[f] || {}).name || 'Diese Funktion'; toast(`${n} gehört zu CentPilot Plus. Deine Daten bleiben erhalten.`); nav('#mehr/tarif'); }
 
 function toast(msg, undo) {
   const t = $('#toast'); t.textContent = msg; t.hidden = false;
@@ -1357,6 +1365,7 @@ function viewMore(sub) {
     <button class="btn full" data-act="entNew" data-arg="${sub}">+ Neu</button>`;
   }
   if (sub === 'erfolge') return viewErfolge();
+  if (sub === 'tarif') return viewTarif();
   if (sub === 'pilot') return viewPilot();
   if (sub === 'einstellungen') return viewSettings();
   if (sub === 'bank') {
@@ -1366,7 +1375,7 @@ function viewMore(sub) {
   if (sub === 'daten') {
     return `<h1>Daten</h1>
     <div class="card"><p><b>${S.sync && S.sync.token ? 'Deine Daten liegen nur in diesem Browser.' : 'Deine Daten liegen nur auf diesem Gerät.'}</b> Sichere sie regelmäßig, z. B. einmal im Monat in iCloud Drive.</p>
-      <div class="acts"><button class="btn" data-act="export">Backup speichern</button><label class="btn sec" style="text-align:center">Backup laden<input type="file" id="jsonFile" accept=".json,application/json" hidden></label></div></div>
+      <div class="acts"><button class="btn" data-act="export">Backup speichern</button><button class="btn sec" data-act="csvExport">Umsätze als CSV (Excel)</button><label class="btn sec" style="text-align:center">Backup laden<input type="file" id="jsonFile" accept=".json,application/json" hidden></label></div></div>
     <details class="card how"><summary><b>🔒 Datenschutz auf einen Blick</b></summary><ul class="small"><li><b>Nur in diesem Browser:</b> alle Einträge und Einstellungen. Die Beta sendet nichts an einen Server.</li><li><b>Kein Bankabruf, kein Gerätesync</b> in der Beta.</li><li><b>Keine Werbung, kein Tracking,</b> keine Cookies, keine fremden Schriften oder Analyse-Dienste.</li><li><b>Deine Rechte:</b> Backup = Export deiner Daten. „Neu einrichten“ löscht alles auf diesem Gerät. Mehr im <a href="../datenschutz.html">Datenschutzhinweis</a>.</li></ul></details>
     <div class="card"><p><b>Beispieldaten</b></p><p class="mut small">Lädt die erfundenen Beispieldaten. Deine eigenen Einträge werden dabei ersetzt, also vorher ein Backup speichern.</p>
       <div class="acts"><button class="btn sec" data-act="demoReset">Beispieldaten laden</button></div></div>
@@ -1376,7 +1385,7 @@ function viewMore(sub) {
   const beta = `<a class="tile wide beta-tile" href="../feedback.html"><span class="ti" aria-hidden="true">💬</span><span class="main"><b>Beta-Feedback geben</b><small>3 Minuten · hilft enorm</small></span><span aria-hidden="true">›</span></a>`;
   const betaRows = `<a class="li" href="../#testen"><span class="main"><span class="t">Test-Aufgaben</span><span class="s">Was du ausprobieren kannst</span></span><span aria-hidden="true">›</span></a><a class="li" href="../bedingungen.html"><span class="main"><span class="t">Teilnahmebedingungen</span><span class="s">Was für die Beta gilt</span></span><span aria-hidden="true">›</span></a>`;
   const items = [['recurring', 'Fixkosten & Abos', `${S.recurring.length} Einträge`], ['incomes', 'Regelmäßige Einnahmen', `${(S.incomes || []).length ? (S.incomes || []).length + ' Einträge' : 'Gehalt & Co. planen'}`], ['goals', 'Sparziele', `${(S.goals || []).length} Ziele`], ['erfolge', 'Stimmung & Erfolge', 'Gefühl bei Käufen, Serien, Abzeichen'], ['debts', 'Schulden', `${S.debts.length} Einträge`], ['categories', 'Kategorien & Limits', `${S.categories.length} Kategorien`],
-    ['rules', 'Regeln', `${S.rules.length} Suchwörter`], ['einstellungen', 'Einstellungen', 'Startkontostand, Puffer'], ['bank', 'Bankabruf & Sync', 'In der Beta aus'], ['daten', 'Daten', 'Backup, neu starten']];
+    ['rules', 'Regeln', `${S.rules.length} Suchwörter`], ['tarif', 'Mein Tarif', window.CPL ? CPL.label(LIC).title + ' · ' + CPL.label(LIC).text : 'Beta'], ['einstellungen', 'Einstellungen', 'Startkontostand, Puffer'], ['bank', 'Bankabruf & Sync', 'In der Beta aus'], ['daten', 'Daten', 'Backup, neu starten']];
   const F = C.forecast;
   const tiles = [
     ['#mehr/recurring', '📋', 'Fixkosten & Abos', `${fm0(F.monthlyFixed)}/Monat · kündigen`],
@@ -1394,6 +1403,33 @@ function viewMore(sub) {
   <h2>Einstellungen & Daten</h2>
   <div class="list">${betaRows}${items.filter(([k]) => !main.includes(k)).map(([k, t, s]) => `<a class="li" href="#mehr/${k}"><span class="main"><span class="t">${t}</span><span class="s">${s}</span></span><span aria-hidden="true">›</span></a>`).join('')}</div>
   <p class="note">CentPilot ${esc(CFG.version || 'Beta')} · ${S.demo ? 'Beispieldaten' : 'deine Daten'} · nichts verlässt dieses Gerät</p><div class="legal"><a href="../impressum.html">Impressum</a><a href="../datenschutz.html">Datenschutz</a></div>`;
+}
+
+function viewTarif() {
+  if (!window.CPL) return '<h1>Mein Tarif</h1><div class="card">Beta: alle Funktionen frei.</div>';
+  const L = CPL.label(LIC), F = CPL.getFlags();
+  const vorschau = typeof DEV !== 'undefined' && localStorage.getItem(KEY + '.tarifvorschau') === 'an';
+  const zeigen = F.MONETIZATION_ENABLED || vorschau;
+  const p = id => CPL.fmt(CPL.product(id).price_cents);
+  const spar = Math.round((1 - CPL.product('cp_plus_yearly').price_cents / (12 * CPL.product('cp_plus_monthly').price_cents)) * 100);
+  const aktiv = !F.PREMIUM_ENABLED || F.BETA_MODE ? 'BETA' : LIC ? LIC.status : 'FREE'; // Beta: keine Karte als „Dein Tarif“ markieren
+  const knopf = (id, txt) => F.MONETIZATION_ENABLED
+    ? `<button class="btn full" data-act="tarifKauf" data-arg="${id}">${txt}</button>`
+    : `<button class="btn full" disabled aria-disabled="true">${txt}</button>`;
+  const liste = a => `<ul class="tarif-liste">${a.map(x => `<li>${x}</li>`).join('')}</ul>`;
+  const karte = (cls, name, preis, sub, punkte, knoepfe, an) => `<div class="card tarif ${cls}${an ? ' an' : ''}">${an ? '<span class="tag">Dein Tarif</span>' : ''}<b class="tarif-name">${name}</b><div class="tarif-preis">${preis}</div><small class="mut">${sub}</small>${liste(punkte)}${knoepfe}</div>`;
+  return `<h1>Mein Tarif</h1>
+  <div class="card tarif-jetzt"><small class="mut">Dein Tarif</small><b>${esc(L.title)}</b><p class="small" style="margin:4px 0 0">${esc(L.text)}</p></div>
+  ${zeigen ? '' : '<p class="note">CentPilot ist in der Beta. Es gibt noch nichts zu kaufen und nichts wird gesperrt.</p>'}
+  ${typeof DEV !== 'undefined' ? `<label class="setrow tarif-vorschau"><input type="checkbox" data-act="tarifVorschau" ${vorschau ? 'checked' : ''}> <span>Preis-Seite als Vorschau zeigen (nur Entwickler-Version)</span></label>` : ''}
+  ${zeigen ? `${F.MONETIZATION_ENABLED ? '' : '<p class="note warn">Vorschau: Kaufen ist bis zum offiziellen Start abgeschaltet.</p>'}
+  <div class="tarife">
+    ${karte('free', 'CentPilot Free', p('cp_free'), 'dauerhaft kostenlos', ['Einnahmen und Ausgaben', 'Kategorien und Monatsübersicht', 'Budget pro Tag mit Ampel', 'CSV-Import', 'Deine Daten bleiben immer deine'], '', aktiv === 'FREE' || aktiv === 'EXPIRED' || aktiv === 'REFUNDED')}
+    ${karte('plus', 'CentPilot Plus', `${p('cp_plus_monthly')} <small>/ Monat</small>`, `oder ${p('cp_plus_yearly')} im Jahr (${spar} % gespart)`, ['Unbegrenzte Töpfe und Sparziele', 'Ausblick 30 Tage', 'Schulden und Raten', 'Erkennung Abos & Fixkosten', 'Statistiken und CSV-Export', 'Startseite anpassen'], knopf('cp_plus_monthly', `Monatlich · ${p('cp_plus_monthly')}`) + knopf('cp_plus_yearly', `Jährlich · ${p('cp_plus_yearly')}`), ['PLUS_MONTHLY', 'PLUS_YEARLY', 'CANCELLED', 'PAYMENT_PENDING'].includes(aktiv))}
+    ${karte('life', 'CentPilot Lifetime', p('cp_lifetime'), 'einmal zahlen, kein Abo', ['Alles aus Plus, dauerhaft', 'Kleinere Verbesserungen inklusive', 'Auf allen Geräten mit deinem Konto', 'Keine Verlängerung, keine Kündigung nötig'], knopf('cp_lifetime', `Einmalig · ${p('cp_lifetime')}`), aktiv === 'LIFETIME')}
+  </div>
+  <p class="note">Preise inkl. USt. Abos sind jederzeit zum Ende der Laufzeit kündbar. Ohne Plus bleiben alle deine Daten erhalten und lesbar.</p>
+  <p class="note">Rechtstexte (AGB, Widerruf, Datenschutz) folgen vor dem Start.</p>` : ''}`;
 }
 
 // ---------- Sheets (Formulare) ----------
@@ -1639,6 +1675,7 @@ function bind(v, sub) {
     if (a === 'mPrev' || a === 'mNext') { ui.month = MP.addMonths(ui.month || C.cur, a === 'mPrev' ? -1 : 1); route(); }
     if (a === 'filter') { ui.filter = arg; if (location.hash !== '#umsaetze') nav('#umsaetze'); else route(); }
     if (a === 'entEdit') { const [k, i] = arg.split('|'); entSheet(k, +i); }
+    if (a === 'entNew' && arg === 'goals' && !darf('goals_unlimited', (S.goals || []).length)) { plusHinweis('goals_unlimited'); return; }
     if (a === 'entNew') entSheet(arg, -1);
     if (a === 'incBook') { const inc = (S.incomes || []).find(x => x.name === arg); if (inc) txSheet({ id: '', date: C.now, payee: inc.name, purpose: '', amount: +inc.amount || '', ownCat: inc.cat, ownRef: inc.name, note: '' }); }
     if (a === 'aboNew') { const [p, amt] = arg.split('|'); nav('#mehr/recurring'); setTimeout(() => entSheet('recurring', -1, { name: p, type: 'Abo', cat: 'Streaming & Abos', amount: +amt }), 50); }
@@ -1680,6 +1717,23 @@ function bind(v, sub) {
     if (a === 'wNew') wSheet('');
     if (a === 'wEdit') wSheet(arg);
     if (a === 'wExport') wExport();
+    if (a === 'tarifVorschau') { localStorage.setItem(KEY + '.tarifvorschau', e.target.checked ? 'an' : 'aus'); route(); return; }
+    if (a === 'tarifKauf') { toast('Kaufen ist noch nicht eingerichtet. Es wurde nichts berechnet.'); return; }
+    if (a === 'csvExport' && !darf('csv_export')) { plusHinweis('csv_export'); return; }
+    if (a === 'csvExport') {
+      // Umsätze als CSV für Excel: Semikolon, Dezimalkomma, Datum TT.MM.JJJJ, mit BOM für Umlaute. Die Datei bleibt auf dem Gerät.
+      const q = v => { const t = String(v ?? '').replace(/"/g, '""'); return /[;"\n\r]/.test(t) ? `"${t}"` : t; };
+      const rows = [['Datum', 'Betrag', 'Empfänger', 'Verwendungszweck', 'Kategorie'].join(';')];
+      [...S.tx].sort((x, y) => String(x.date).localeCompare(String(y.date))).forEach(t => {
+        const d = String(t.date || ''); const [y, m, dd] = d.split('-');
+        const cat = t.ownCat || (MP.classify ? MP.classify(S, t).cat : '') || '';
+        rows.push([dd && m && y ? `${dd}.${m}.${y}` : d, (Number(t.amount) || 0).toFixed(2).replace('.', ','), t.payee || '', t.purpose || t.note || '', cat].map(q).join(';'));
+      });
+      const blob = new Blob(['\uFEFF' + rows.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob); const link = document.createElement('a');
+      link.href = url; link.download = `CentPilot-Umsaetze-${MP.localToday()}.csv`; document.body.appendChild(link); link.click(); link.remove();
+      toast(`${rows.length - 1} Umsätze exportiert`);
+    }
     if (a === 'export') {
       const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' });
       const url = URL.createObjectURL(blob); const link = document.createElement('a');

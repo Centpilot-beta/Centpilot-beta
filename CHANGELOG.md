@@ -1,5 +1,9 @@
 # Änderungen
 
+## Beta 1.12 – 07.12.2026 (Stand Live v0.18.0)
+- Neu: Pilot meldet sich von selbst (📈 Prognose: Budget-Tempo, Töpfe, Engpass, Sparziel in Gefahr; 🔎 Auffällig: ungewöhnliche Ausgabe). Unter „Zu erledigen“ und im Pilot, neue Beispielfrage „Was sollte ich wissen?“
+- Rechnet nur im Browser, nichts wird verschickt
+
 ## Beta 1.11 – 06.12.2026 (Stand Live v0.17.7)
 - Neu: Mehr → „Mein Tarif“. Zeigt „Beta – alle Funktionen frei, ohne Kosten“. Keine Preise, keine Kaufknöpfe, nichts gesperrt
 - Aus Live v0.17.6/0.17.7: Umsätze als CSV (Excel) exportieren, besser lesbare Ergebnis-Texte, Design-Feinschliff

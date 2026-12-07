@@ -1,5 +1,9 @@
 # Änderungen
 
+## Beta 1.13 – 07.12.2026 (Stand Live v0.19.0)
+- Neues Design „Ruhige Klarheit“: Karten ohne Rahmen, größeres Tagesbudget mit Status-Wort, Filter als eine Zeile, markierter Tab unten, einheitliche Linien-Symbole statt Emojis, größere Tasten und Felder (≥ 48 px)
+- Funktionen und gespeicherte Daten bleiben gleich
+
 ## Beta 1.12 – 07.12.2026 (Stand Live v0.18.0)
 - Neu: Pilot meldet sich von selbst (📈 Prognose: Budget-Tempo, Töpfe, Engpass, Sparziel in Gefahr; 🔎 Auffällig: ungewöhnliche Ausgabe). Unter „Zu erledigen“ und im Pilot, neue Beispielfrage „Was sollte ich wissen?“
 - Rechnet nur im Browser, nichts wird verschickt

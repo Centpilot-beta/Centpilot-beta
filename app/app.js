@@ -2,6 +2,36 @@
    Kein Server, kein Bankabruf, kein Gerätesync, keine Browser-Spracherkennung. Daten bleiben im Browser des Testers. */
 {
 const KEY = 'moneypilot.public-beta.v1';
+// Fehler werden nur lokal und ohne Fehlermeldung/Stacktrace erfasst.
+const ERR_KEY = KEY + '.fehler';
+function fehlerLog(art, error) {
+  try {
+    const typen = ['Error', 'TypeError', 'ReferenceError', 'SyntaxError', 'RangeError', 'URIError', 'EvalError'];
+    const typ = error && typen.includes(error.name) ? error.name : 'Fehler';
+    const alt = JSON.parse(localStorage.getItem(ERR_KEY) || '[]');
+    const eintraege = Array.isArray(alt) ? alt : [];
+    eintraege.push({ zeit: new Date().toISOString(), art, typ });
+    localStorage.setItem(ERR_KEY, JSON.stringify(eintraege.slice(-30)));
+  } catch (e) { /* Das Protokoll darf die App nicht stören. */ }
+}
+function fehlerLesen() {
+  try {
+    const a = JSON.parse(localStorage.getItem(ERR_KEY) || '[]');
+    return Array.isArray(a) ? a.filter(x => x && typeof x.zeit === 'string' && ['App-Fehler', 'Hintergrundfehler'].includes(x.art) && ['Error', 'TypeError', 'ReferenceError', 'SyntaxError', 'RangeError', 'URIError', 'EvalError', 'Fehler'].includes(x.typ)).slice(-30) : [];
+  } catch (e) { return []; }
+}
+function fehlerAnzahl() { return fehlerLesen().length; }
+function fehlerExport() {
+  const rows = fehlerLesen();
+  if (!rows.length) { toast('Keine Fehler gespeichert.'); return; }
+  const text = ['CentPilot Beta – lokales Fehlerprotokoll', 'Nur Zeitpunkt und technische Fehlerart; keine Fehlermeldungen, Beträge oder Namen.', '', ...rows.map(x => new Date(x.zeit).toLocaleString('de-DE') + ' · ' + x.art + ' · ' + x.typ)].join('\\n');
+  const url = URL.createObjectURL(new Blob([text + '\\n'], { type: 'text/plain;charset=utf-8' }));
+  const a = document.createElement('a'); a.href = url; a.download = 'CentPilot-Fehlerprotokoll.txt'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  toast('Fehlerbericht lokal gespeichert. Nichts wurde gesendet.');
+}
+window.addEventListener('error', e => fehlerLog('App-Fehler', e.error));
+window.addEventListener('unhandledrejection', e => fehlerLog('Hintergrundfehler', e.reason));
 const CFG = window.MP_BETA || {};
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1402,6 +1432,8 @@ function viewMore(sub) {
     return `<h1>Daten</h1>
     <div class="card"><p><b>${S.sync && S.sync.token ? 'Deine Daten liegen nur in diesem Browser.' : 'Deine Daten liegen nur auf diesem Gerät.'}</b> Sichere sie regelmäßig, z. B. einmal im Monat in iCloud Drive.</p>
       <div class="acts"><button class="btn" data-act="export">Backup speichern</button><button class="btn sec" data-act="csvExport">Umsätze als CSV (Excel)</button><label class="btn sec" style="text-align:center">Backup laden<input type="file" id="jsonFile" accept=".json,application/json" hidden></label></div></div>
+    <div class="card"><p><b>Fehlerprotokoll auf diesem Gerät</b></p><p class="mut small">${fehlerAnzahl()} ${fehlerAnzahl() === 1 ? 'Eintrag' : 'Einträge'} · Nur Zeitpunkt und technische Fehlerart, keine Beträge, Namen, Fehlermeldungen oder Finanzdaten. Nichts wird gesendet.</p>
+      <div class="acts"><button class="btn sec" data-act="errorExport" ${fehlerAnzahl() ? '' : 'disabled'}>Fehlerbericht als Text speichern</button></div></div>
     <details class="card how"><summary><b>🔒 Datenschutz auf einen Blick</b></summary><ul class="small"><li><b>Nur in diesem Browser:</b> alle Einträge und Einstellungen. Die Beta sendet nichts an einen Server.</li><li><b>Kein Bankabruf, kein Gerätesync</b> in der Beta.</li><li><b>Keine Werbung, kein Tracking,</b> keine Cookies, keine fremden Schriften oder Analyse-Dienste.</li><li><b>Deine Rechte:</b> Backup = Export deiner Daten. „Neu einrichten“ löscht alles auf diesem Gerät. Mehr im <a href="../datenschutz.html">Datenschutzhinweis</a>.</li></ul></details>
     <div class="card"><p><b>Beispieldaten</b></p><p class="mut small">Lädt die erfundenen Beispieldaten. Deine eigenen Einträge werden dabei ersetzt, also vorher ein Backup speichern.</p>
       <div class="acts"><button class="btn sec" data-act="demoReset">Beispieldaten laden</button></div></div>
@@ -1693,6 +1725,7 @@ function bind(v, sub) {
     if (a === 'gerReset') { GER = { ...GER_STD }; gerSave(); gerApply(); route(); toast('Anzeige auf Standard ✓'); return; }
     if (a === 'authShow') { MP.authCode(S.sync.token).then(code => { $('#authOut').innerHTML = `<label class="f"><span>Anmelde-Code (nicht weitergeben)</span><input readonly value="${esc(code)}"></label><div class="acts"><button type="button" class="btn sec" data-act="authCopy" data-arg="${esc(code)}">Kopieren</button></div>`; }).catch(e => toast(e.message)); return; }
     if (a === 'authCopy') { navigator.clipboard.writeText(arg).then(() => toast('Kopiert ✓'), () => toast('Bitte den Code markieren und kopieren.')); return; }
+    if (a === 'errorExport') { fehlerExport(); return; }
     if (a === 'logos') { try { localStorage.setItem(LOGO_KEY, logosOn() ? 'aus' : 'an'); } catch (e) { } route(); toast(logosOn() ? 'Logos an' : 'Logos aus'); return; }
     if (a === 'todoJump') { const h = $('#todoH'); if (h) h.scrollIntoView({ behavior: scrollArt(), block: 'start' }); else homeAct('hbOpen', 'todo'); return; }
     if (a.startsWith('hb')) { e.preventDefault(); homeAct(a, arg); return; }

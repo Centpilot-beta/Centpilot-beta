@@ -53,6 +53,19 @@ const server = http.createServer((req, res) => {
   for (const h of ['import', 'mehr', 'mehr/recurring', 'mehr/incomes', 'mehr/goals', 'mehr/erfolge', 'mehr/debts', 'mehr/categories', 'mehr/rules', 'mehr/einstellungen', 'mehr/bank', 'mehr/daten']) {
     await page.goto(U + 'app/#' + h); await page.waitForTimeout(120); await noOverflow('App #' + h);
   }
+  await page.evaluate(() => {
+    localStorage.setItem('moneypilot.public-beta.v1.fehler', '[]');
+    for (let i = 0; i < 35; i++) window.dispatchEvent(new ErrorEvent('error', { error: new TypeError('PRIVATE-NAME 987,65 EUR') }));
+  });
+  const errorLog = await page.evaluate(() => JSON.parse(localStorage.getItem('moneypilot.public-beta.v1.fehler') || '[]'));
+  check(errorLog.length === 30, 'Fehlerprotokoll ist auf 30 Einträge begrenzt');
+  check(errorLog.every(x => x.art === 'App-Fehler' && x.typ === 'TypeError') && !JSON.stringify(errorLog).includes('PRIVATE-NAME') && !JSON.stringify(errorLog).includes('987,65'), 'Fehlerprotokoll speichert keine Meldung oder Finanzdaten');
+  await page.reload(); await page.waitForTimeout(150);
+  check((await page.textContent('#view')).includes('Nichts wird gesendet') && await page.isEnabled('[data-act=errorExport]'), 'Daten-Seite erklärt den lokalen Fehlerbericht');
+  const [errorDownload] = await Promise.all([page.waitForEvent('download'), page.click('[data-act=errorExport]')]);
+  const errorPath = await errorDownload.path();
+  const errorText = errorPath ? fs.readFileSync(errorPath, 'utf8') : '';
+  check(errorDownload.suggestedFilename() === 'CentPilot-Fehlerprotokoll.txt' && errorText.includes('TypeError') && !errorText.includes('PRIVATE-NAME') && !errorText.includes('987,65'), 'Fehlerbericht als datensparsame Textdatei exportiert');
   await page.goto(U + 'app/#mehr/bank');
   check((await page.textContent('#view')).includes('ausgeschaltet'), 'Bankabruf-Seite zeigt nur Hinweis');
   check(!(await page.$('input[type=password]')), 'Kein Passwort-/Token-Feld in der App');

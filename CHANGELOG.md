@@ -1,5 +1,11 @@
 # Änderungen
 
+## Beta 1.14 – 08.12.2026 (Stand Live v0.19.0)
+- Fehler werden lokal gespeichert (max. 30): nur Zeitpunkt und technische Fehlerart, keine Meldungen, Stacktraces, Namen oder Beträge
+- Unter Mehr → Daten lässt sich der Bericht manuell als Textdatei speichern; es wird nichts gesendet
+- Browser-Test prüft Begrenzung, Datenschutz und Export
+
+
 ## Beta 1.13 – 07.12.2026 (Stand Live v0.19.0)
 - Neues Design „Ruhige Klarheit“: Karten ohne Rahmen, größeres Tagesbudget mit Status-Wort, Filter als eine Zeile, markierter Tab unten, einheitliche Linien-Symbole statt Emojis, größere Tasten und Felder (≥ 48 px)
 - Funktionen und gespeicherte Daten bleiben gleich

@@ -1,5 +1,13 @@
 # Änderungen
 
+## Beta 1.17 – 25.12.2026 (Stand Live v0.19.0)
+- Feedback: ein Feld und ein Knopf statt 13 Fragen. Am Handy öffnet der Knopf das Teilen-Menü (z. B. WhatsApp), am PC wird der Text kopiert
+- Bricht jemand das Teilen ab, bleibt der Text stehen und lässt sich stattdessen kopieren
+- Die Version der Beta geht weiter automatisch mit und steht jetzt sichtbar unter dem Knopf
+- Datenschutzhinweis steht vor dem Absenden direkt am Formular und nennt die mitgeschickte Version
+- Der Knopf ist gesperrt, bis die Seite fertig geladen ist. Vorher konnte ein früher Tipp ihn bis zum Neuladen lahmlegen
+- Neuer Test `tests/feedback-test.js`: ein Feld, ein Knopf, richtige Version. Er schlägt an, wenn die Version in `config.js` nicht zur App passt
+
 ## Beta 1.16 – 25.12.2026 (Stand Live v0.19.0)
 - Startseite: drei Test-Aufgaben statt acht (Tagesbudget ansehen, Kaufcheck ausprobieren, eine Ausgabe eintragen), etwa 5 statt 15 Minuten
 - Feedback-Frist Sonntag, 3. Januar 2027: ein Datum in `config.js` (`feedbackBis`), überall derselbe Text auf Startseite, Feedback-Seite und in der App. Ohne Datum oder nach Ablauf erscheint nichts

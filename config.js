@@ -5,7 +5,7 @@ window.MP_BETA = {
   feedbackEmail: '',
   // Bis wann Tester Feedback geben sollen, z. B. '03.01.2027'. Erscheint überall gleich: Startseite, Feedback-Seite, App.
   // Leer lassen = es wird keine Frist angezeigt. Nach Ablauf verschwindet sie von selbst.
-  feedbackBis: '',
+  feedbackBis: '03.01.2027',
   // Ende des Beta-Tests (für Hinweise auf der Startseite)
   betaEnd: '31.01.2027'
 };

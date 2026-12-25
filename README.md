@@ -16,7 +16,7 @@ Details: [DATENSCHUTZ-TECHNIK.md](DATENSCHUTZ-TECHNIK.md)
 | --- | --- |
 | `index.html` | Startseite mit drei Test-Aufgaben |
 | `app/` | Die Beta-App (PWA, offline-fähig). `core.js` = Rechenkern, `app.js` = Oberfläche |
-| `feedback.html`, `js/feedback.js` | Feedback-Formular, baut nur Text/E-Mail zusammen |
+| `feedback.html`, `js/feedback.js` | Feedback: ein Feld, ein Knopf. Baut nur Text zusammen, der Tester schickt ihn selbst |
 | `impressum.html`, `datenschutz.html` | Rechtstexte |
 | `bedingungen.html` | Teilnahmebedingungen (Zustimmung beim ersten Start) |
 | `tools/build-app.mjs` | Erzeugt `app/app.js`, `core.js`, `app.css` aus der Live-App |
@@ -30,13 +30,14 @@ node tests/privacy-scan.js   # keine externen Adressen, Tokens, Tracking
 npm install && npx playwright install chromium && node tests/e2e.js   # Klick-Test (iPhone-Ansicht)
 node tests/nav-test.js http://localhost:8000/app/   # Zurück-Taste, Wischen, Umsätze-Layout (Server muss laufen)
 node tests/ux-test.js http://localhost:8000/app/    # Punkte aus dem Nutzertest (Server muss laufen)
+node tests/feedback-test.js http://localhost:8000/  # Feedback: ein Feld, ein Knopf, richtige Version (Server muss laufen)
 ```
 Die gleichen Prüfungen laufen bei jedem Upload automatisch (GitHub Actions, „Prüfungen“).
 
 ## App aktualisieren (neue Live-Version)
 1. Live-Repo `Toms-DIGITAL-SYSTEMS` daneben auschecken.
 2. `node tools/build-app.mjs ../toms-digital-systems` (bricht ab, wenn ein Patch nicht mehr passt).
-3. Version in `config.js` und `app/sw.js` erhöhen, `?v=` in `app/index.html` anpassen.
+3. Version in `config.js` und `app/sw.js` erhöhen, `?v=` in `app/index.html` und `feedback.html` anpassen.
 4. Alle Prüfungen laufen lassen.
 
 ## Lokal starten

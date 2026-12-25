@@ -1,7 +1,7 @@
 // CentPilot Beta – zentrale Einstellungen. Nur diese Datei anpassen.
 window.MP_BETA = {
-  version: 'Beta 1.16 (Stand 25.12.2026, Live v0.19.0)',
-  // Adresse, an die das Feedback-Formular die E-Mail vorbereitet. Leer lassen = nur "Text kopieren".
+  version: 'Beta 1.17 (Stand 25.12.2026, Live v0.19.0)',
+  // Adresse, an die das Feedback-Formular die E-Mail vorbereitet. Leer lassen = Teilen-Menü am Handy, Text kopieren am PC.
   feedbackEmail: '',
   // Bis wann Tester Feedback geben sollen, z. B. '03.01.2027'. Erscheint überall gleich: Startseite, Feedback-Seite, App.
   // Leer lassen = es wird keine Frist angezeigt. Nach Ablauf verschwindet sie von selbst.

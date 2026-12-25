@@ -110,9 +110,8 @@ const server = http.createServer((req, res) => {
   check(await page.evaluate(() => document.cookie === ''), 'Keine Cookies');
 
   await page.goto(U + 'feedback.html');
-  await page.check('input[name=gesamt][value="4"]'); await page.fill('#verwirrend', 'Test'); await page.click('button[type=submit]');
-  const out = await page.textContent('#out');
-  check(out.includes('Gesamteindruck (1-5): 4') && out.includes('Unklar/genervt/klappte nicht: Test'), 'Feedback-Text wird erstellt');
+  await page.fill('#fbText', 'Test'); await page.click('#send'); await page.waitForSelector('#done:not([hidden])');
+  check((await page.textContent('#out')).endsWith('\n\nTest'), 'Feedback-Text wird erstellt');
 
   // Startseite: genau drei Aufgaben. Feedback-Frist: ein Datum in config.js, überall derselbe Text
   await page.goto(U);
@@ -130,7 +129,7 @@ const server = http.createServer((req, res) => {
     const t = [];
     await fp.goto(U); t.push(await fp.isVisible('[data-frist]') ? await fp.textContent('[data-frist]') : '');
     await fp.goto(U + 'feedback.html'); t.push(await fp.isVisible('[data-frist]') ? await fp.textContent('[data-frist]') : '');
-    await fp.check('input[name=gesamt][value="4"]'); await fp.click('button[type=submit]'); t.push(await fp.textContent('#sendInfo'));
+    await fp.fill('#fbText', 'Test'); await fp.click('#send'); await fp.waitForFunction(() => document.querySelector('#sendInfo').textContent); t.push(await fp.textContent('#sendInfo'));
     await fp.goto(U + 'app/#mehr'); await fp.reload(); await fp.waitForTimeout(200); t.push(await fp.textContent('.beta-tile'));
     return t;
   };

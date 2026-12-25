@@ -114,6 +114,37 @@ const server = http.createServer((req, res) => {
   const out = await page.textContent('#out');
   check(out.includes('Gesamteindruck (1-5): 4') && out.includes('Unklar/genervt/klappte nicht: Test'), 'Feedback-Text wird erstellt');
 
+  // Startseite: genau drei Aufgaben. Feedback-Frist: ein Datum in config.js, überall derselbe Text
+  await page.goto(U);
+  check((await page.locator('#testen .steps b').allTextContents()).join('|') === 'Tagesbudget ansehen|Kaufcheck ausprobieren|Eine Ausgabe eintragen', 'Startseite nennt genau drei Aufgaben');
+  const config = fs.readFileSync(path.join(ROOT, 'config.js'), 'utf8');
+  const tag = d => [d.getDate(), d.getMonth() + 1].map(n => String(n).padStart(2, '0')).join('.') + '.' + d.getFullYear();
+  const inTagen = n => { const d = new Date(); d.setDate(d.getDate() + n); return d; };
+  const fristCtx = await browser.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block' });
+  const fp = await fristCtx.newPage();
+  fp.on('pageerror', e => errors.push(e.message));
+  let wert = '';
+  await fp.route('**/config.js*', r => r.fulfill({ contentType: 'text/javascript', body: config.replace(/feedbackBis: '[^']*'/, `feedbackBis: '${wert}'`) }));
+  await fp.goto(U + 'app/'); await fp.check('#betaOk'); await fp.click('[data-w=demo]'); await fp.waitForTimeout(200);
+  const orte = async () => {
+    const t = [];
+    await fp.goto(U); t.push(await fp.isVisible('[data-frist]') ? await fp.textContent('[data-frist]') : '');
+    await fp.goto(U + 'feedback.html'); t.push(await fp.isVisible('[data-frist]') ? await fp.textContent('[data-frist]') : '');
+    await fp.check('input[name=gesamt][value="4"]'); await fp.click('button[type=submit]'); t.push(await fp.textContent('#sendInfo'));
+    await fp.goto(U + 'app/#mehr'); await fp.reload(); await fp.waitForTimeout(200); t.push(await fp.textContent('.beta-tile'));
+    return t;
+  };
+  for (const n of [0, 9]) {
+    wert = tag(inTagen(n)); const text = 'bis ' + inTagen(n).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }).replace('. ', '.\u00a0');
+    const t = await orte(); check(t.every(x => x.includes(text)), `Feedback-Frist überall gleich (${n ? 'in 9 Tagen' : 'letzter Tag'})`);
+  }
+  for (const [w, name] of [['', 'ohne Datum'], [tag(inTagen(-1)), 'abgelaufen'], ['31.02.2099', 'ungültiger Tag'], ['03.13.2099', 'ungültiger Monat']]) {
+    wert = w; const t = await orte(); check(!t[0] && !t[1] && !/ bis |Invalid|undefined/.test(t[2] + t[3]), `Feedback-Frist verborgen: ${name}`);
+  }
+  const gesetzt = (config.match(/feedbackBis: '([^']*)'/) || [])[1];
+  check(gesetzt === '' || /^\d{1,2}\.\d{1,2}\.\d{4}$/.test(gesetzt), 'Feedback-Frist in config.js ist leer oder ein Datum');
+  await fristCtx.close();
+
   check(external.length === 0, `Keine Anfragen an fremde Server${external.length ? ': ' + external.join(', ') : ''}`);
   check(errors.length === 0, `Keine Fehler in der Konsole${errors.length ? ': ' + errors.join(' | ') : ''}`);
 

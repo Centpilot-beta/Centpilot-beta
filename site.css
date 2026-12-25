@@ -49,11 +49,13 @@ h2{font-size:clamp(24px,3.4vw,32px);line-height:1.15;letter-spacing:-.01em;margi
 .band.alt .card{background:var(--bg)}
 .card h3{font-size:17px;margin:0 0 6px}
 .card p{margin:0;color:var(--mut);font-size:15px}
-.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px;counter-reset:s}
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 24px;counter-reset:s}
 .steps li{counter-increment:s;display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}
 .steps li::before{content:counter(s);width:32px;height:32px;border-radius:50%;background:var(--soft);color:var(--accInk);font-weight:800;display:grid;place-items:center}
 .steps b{display:block}
 .steps span{color:var(--mut);font-size:15px}
+.fertig{margin:20px 0 0}
+.frist{font-weight:700;margin:16px 0 18px}
 .notice{background:var(--warn);color:var(--warnInk);border-radius:14px;padding:14px 16px;font-size:15px}
 .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .yes li,.no li{margin:4px 0}

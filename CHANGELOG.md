@@ -1,5 +1,12 @@
 # Änderungen
 
+## Beta 1.16 – 25.12.2026 (Stand Live v0.19.0)
+- Startseite: drei Test-Aufgaben statt acht (Tagesbudget ansehen, Kaufcheck ausprobieren, eine Ausgabe eintragen), etwa 5 statt 15 Minuten
+- Feedback-Frist Sonntag, 3. Januar 2027: ein Datum in `config.js` (`feedbackBis`), überall derselbe Text auf Startseite, Feedback-Seite und in der App. Ohne Datum oder nach Ablauf erscheint nichts
+- Dauer des Feedbacks überall gleich: etwa 1 Minute (stand teils als 3 Minuten da)
+- Startseite: zweiter Knopf oben führt zu den drei Aufgaben. Unter den Aufgaben steht, wo das Feedback in der App ist
+- Fußzeile: „Beta-Ende“ statt „Beta-Test bis“, damit es nicht wie die Feedback-Frist klingt
+
 ## Beta 1.15 – 25.12.2026 (Stand Live v0.19.0)
 - Willkommen: Wer ohne Häkchen auf einen Startknopf tippt, sieht jetzt direkt am Häkchen, was fehlt. Vorher passierte nichts
 - Heute: Das Tagesbudget steht wieder zuerst. Der Beispieldaten-Hinweis und die Frage „Ruhig oder Alles“ stehen direkt darunter

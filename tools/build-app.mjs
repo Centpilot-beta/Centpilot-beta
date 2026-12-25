@@ -67,11 +67,13 @@ js = rep(js, "if (S.demo) { const tok = S.sync && S.sync.token; S = MP.emptyStat
 js = rep(js, "  ${ui.homeEdit ? '' : viewChoice()}\n", '', 'Ansichts-Frage oben weg');
 js = rep(js, "id=\"homeGrid\">${top.map(cell).join('')}</div>`;", "id=\"homeGrid\">${betaNachBudget(top.map(cell), top, ed)}</div>`;", 'Karten nach Tagesbudget');
 js = rep(js, "  <p class=\"note deck-hint\">", "  ${betaBanner()}\n  <p class=\"note deck-hint\">", 'Banner im Ruhig-Modus');
-js = rep(js, "function refresh() {", `function betaBanner() {
+js = rep(js, "function refresh() {", `// Feedback-Frist aus config.js, überall derselbe Text. Leer, wenn keine gesetzt ist.
+const fristText = () => (CFG.frist && CFG.frist()) || '';
+function betaBanner() {
   if (S.welcome) return '';
   if (S.demo) return '<div class="card beta-note"><b>Du siehst erfundene Beispieldaten.</b> <span class="small">Probier ruhig alles aus.' + (S.settings.testDate ? ' Beispieltag: ' + dDE(S.settings.testDate) + '.' : '') + '</span><div class="acts"><button class="btn" data-act="betaOwn">Mit eigenem Kontostand starten</button></div></div>';
   const days = S.betaSince ? (Date.now() - S.betaSince) / 864e5 : 0;
-  if (!S.fbDone && days >= 7 && !(S.fbLater > Date.now())) return '<div class="card beta-note"><b>Kurzes Feedback? 🙏</b> <span class="small">Du testest seit einer Woche. Etwa 3 Minuten.</span><div class="acts"><a class="btn" href="../feedback.html" data-act="fbGo">Feedback geben</a><button class="btn sec" data-act="fbLater">Später</button></div></div>';
+  if (!S.fbDone && days >= 7 && !(S.fbLater > Date.now())) return '<div class="card beta-note"><b>Kurzes Feedback? 🙏</b> <span class="small">Du testest seit einer Woche. Etwa 1 Minute.' + (fristText() ? ' Bitte bis ' + fristText() + '.' : '') + '</span><div class="acts"><a class="btn" href="../feedback.html" data-act="fbGo">Feedback geben</a><button class="btn sec" data-act="fbLater">Später</button></div></div>';
   return '';
 }
 // Setzt Banner und Ansichts-Frage hinter die Kachel „Tagesbudget“ (steht sie nicht oben, an den Anfang).
@@ -98,7 +100,7 @@ js = rep(js, "'Deine Daten liegen auf diesem Gerät und auf deinem Sync-Server i
 // Kündigen: keine Links zu fremden Seiten in der Beta (Datenschutz-Scan), nur die Hinweistexte
 for (const u of ["'https://help.netflix.com/de/node/407'", "'https://www.amazon.de'", "'https://www.disneyplus.com'", "'https://www.spotify.com'"]) js = rep(js, u, "''", 'Kündigen-Link ' + u);
 // Mehr: Beta-Einträge oben, Hinweis unten
-js = rep(js, "  const items = [['recurring'", "  const beta = `<a class=\"tile wide beta-tile\" href=\"../feedback.html\"><span class=\"ti\" aria-hidden=\"true\">💬</span><span class=\"main\"><b>Beta-Feedback geben</b><small>3 Minuten · hilft enorm</small></span><span aria-hidden=\"true\">›</span></a>`;\n  const betaRows = `<a class=\"li\" href=\"../#testen\"><span class=\"main\"><span class=\"t\">Test-Aufgaben</span><span class=\"s\">Was du ausprobieren kannst</span></span><span aria-hidden=\"true\">›</span></a><a class=\"li\" href=\"../bedingungen.html\"><span class=\"main\"><span class=\"t\">Teilnahmebedingungen</span><span class=\"s\">Was für die Beta gilt</span></span><span aria-hidden=\"true\">›</span></a>`;\n  const items = [['recurring'", 'Beta-Liste');
+js = rep(js, "  const items = [['recurring'", "  const beta = `<a class=\"tile wide beta-tile\" href=\"../feedback.html\"><span class=\"ti\" aria-hidden=\"true\">💬</span><span class=\"main\"><b>Beta-Feedback geben</b><small>1 Minute · ${fristText() ? 'bitte bis ' + fristText() : 'hilft enorm'}</small></span><span aria-hidden=\"true\">›</span></a>`;\n  const betaRows = `<a class=\"li\" href=\"../#testen\"><span class=\"main\"><span class=\"t\">Test-Aufgaben</span><span class=\"s\">3 Aufgaben, etwa 5 Minuten</span></span><span aria-hidden=\"true\">›</span></a><a class=\"li\" href=\"../bedingungen.html\"><span class=\"main\"><span class=\"t\">Teilnahmebedingungen</span><span class=\"s\">Was für die Beta gilt</span></span><span aria-hidden=\"true\">›</span></a>`;\n  const items = [['recurring'", 'Beta-Liste');
 js = rep(js, "['bank', 'Sync & Bankabruf', S.sync && S.sync.token ? `Geräte verbunden · ${(S.syncStatus || []).length} Bank(en)` : 'iPhone + PC verbinden, Umsätze holen']",
   "['bank', 'Bankabruf & Sync', 'In der Beta aus']", 'Mehr-Eintrag Bank');
 js = rep(js, "<small>${esc(s)}</small></a>`).join('')}</div>\n  <h2>Einstellungen & Daten</h2>\n  <div class=\"list\">${items", "<small>${esc(s)}</small></a>`).join('')}</div>\n  ${beta}\n  <h2>Einstellungen & Daten</h2>\n  <div class=\"list\">${betaRows}${items", 'Mehr-Kopf');

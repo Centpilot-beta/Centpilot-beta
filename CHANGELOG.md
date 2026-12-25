@@ -1,5 +1,13 @@
 # Änderungen
 
+## Beta 1.18 – 25.12.2026 (Stand Live v0.19.0)
+- Startseite: ein Startknopf statt zwei nebeneinander, am Handy über die ganze Breite. Der Weg zu den drei Aufgaben ist jetzt ein ruhiger Textlink darunter
+- Startseite: ein Satz weniger vor dem Knopf. Die Bitte um Feedback steht weiter bei den Aufgaben
+- Startseite am Handy (hochkant und quer): Die Vorschau zeigt nur die Zahl und die Ampel statt eines nachgebauten Handys mit Kaufcheck und Umsätzen
+- Vorlesetext der Vorschau nennt dieselbe Zahl wie das Bild (116 statt 64 Euro)
+- `index.html` lädt Stil und Einstellungen mit Versionsnummer, damit nach einem Update nichts Altes aus dem Zwischenspeicher kommt
+- Klick-Test prüft den ersten Bildschirm auf iPhone SE und iPhone 13
+
 ## Beta 1.17 – 25.12.2026 (Stand Live v0.19.0)
 - Feedback: ein Feld und ein Knopf statt 13 Fragen. Am Handy öffnet der Knopf das Teilen-Menü (z. B. WhatsApp), am PC wird der Text kopiert
 - Bricht jemand das Teilen ab, bleibt der Text stehen und lässt sich stattdessen kopieren

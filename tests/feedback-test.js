@@ -21,7 +21,7 @@ const check = (ok, msg) => { if (!ok) fehler++; console.log(`${ok ? '✓' : '✗
   const nr = (VERSION.match(/Beta (\d+(?:\.\d+)+)/) || [])[1] || '?';
   const voll = nr.split('.').length === 2 ? nr + '.0' : nr;
   check(lies('app/sw.js').includes(`'mp-beta-${voll}'`), `config.js (${nr}) passt zum Offline-Speicher der App`);
-  for (const f of ['app/index.html', 'feedback.html']) {
+  for (const f of ['index.html', 'app/index.html', 'feedback.html']) {
     const stempel = [...lies(f).matchAll(/\?v=([\d.]+)/g)].map(m => m[1]);
     check(stempel.length > 0 && stempel.every(v => v === voll), `config.js (${nr}) passt zu ${f}`);
   }

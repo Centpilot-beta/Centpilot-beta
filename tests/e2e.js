@@ -116,6 +116,20 @@ const server = http.createServer((req, res) => {
   // Startseite: genau drei Aufgaben. Feedback-Frist: ein Datum in config.js, überall derselbe Text
   await page.goto(U);
   check((await page.locator('#testen .steps b').allTextContents()).join('|') === 'Tagesbudget ansehen|Kaufcheck ausprobieren|Eine Ausgabe eintragen', 'Startseite nennt genau drei Aufgaben');
+  // Erster Tipp: ein einziger Knopf, ohne Scrollen sichtbar, und keine nachgebauten Bedienelemente in der Vorschau
+  for (const g of ['iPhone SE', 'iPhone 13']) {
+    const c = await browser.newContext({ ...devices[g] }), s = await c.newPage(); await s.goto(U);
+    const h = await s.evaluate(() => {
+      const da = q => [...document.querySelectorAll(q)].filter(e => e.offsetHeight), k = da('.hero .btn'), r = k[0].getBoundingClientRect(), l = document.querySelector('.hero a[href="#testen"]').getBoundingClientRect();
+      return { knoepfe: k.length, ziel: k[0].getAttribute('href'), sichtbar: r.top >= 0 && r.bottom <= innerHeight, breit: r.width / innerWidth, link: l.height, attrappen: da('.s-buy,.s-row').length, bild: document.querySelector('.phone').getAttribute('aria-label').includes(parseInt(document.querySelector('.s-hero b').textContent, 10) + ' Euro') };
+    });
+    check(h.knoepfe === 1 && h.ziel === 'app/' && h.sichtbar && h.breit > .85, `${g}: genau ein Startknopf, breit und ohne Scrollen sichtbar`);
+    check(h.link >= 44, `${g}: Link zu den Aufgaben ist gut zu treffen`);
+    check(h.attrappen === 0 && h.bild, `${g}: Vorschau zeigt nur die Zahl, Vorlesetext stimmt`);
+    await s.tap('.hero .btn'); await s.waitForSelector('#betaOk');
+    check(s.url() === U + 'app/', `${g}: erster Tipp öffnet die App`);
+    await c.close();
+  }
   const config = fs.readFileSync(path.join(ROOT, 'config.js'), 'utf8');
   const tag = d => [d.getDate(), d.getMonth() + 1].map(n => String(n).padStart(2, '0')).join('.') + '.' + d.getFullYear();
   const inTagen = n => { const d = new Date(); d.setDate(d.getDate() + n); return d; };

@@ -37,7 +37,7 @@ Die gleichen Prüfungen laufen bei jedem Upload automatisch (GitHub Actions, „
 ## App aktualisieren (neue Live-Version)
 1. Live-Repo `Toms-DIGITAL-SYSTEMS` daneben auschecken.
 2. `node tools/build-app.mjs ../toms-digital-systems` (bricht ab, wenn ein Patch nicht mehr passt).
-3. Version in `config.js` und `app/sw.js` erhöhen, `?v=` in `app/index.html` und `feedback.html` anpassen.
+3. Version in `config.js` und `app/sw.js` erhöhen, `?v=` in `index.html`, `app/index.html` und `feedback.html` anpassen.
 4. Alle Prüfungen laufen lassen.
 
 ## Lokal starten

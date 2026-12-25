@@ -39,6 +39,10 @@ const ver = (js.match(/CentPilot v(\d+\.\d+(?:\.\d+)?)/) || [])[1] || '?';
 js = rep(js, js.split('\n')[0], `/* CentPilot BETA – erzeugt von tools/build-app.mjs aus Live-App v${ver}. Nicht von Hand ändern.
    Kein Server, kein Bankabruf, kein Gerätesync, keine Browser-Spracherkennung. Daten bleiben im Browser des Testers. */`, 'Kopf');
 js = rep(js, "const KEY = 'moneypilot.v1';", "const KEY = 'moneypilot.public-beta.v1';\nconst CFG = window.MP_BETA || {};", 'Speicher');
+// Lokales Fehlerprotokoll (Beta 1.14): eigener Baustein, damit ein Neubau es nicht verliert
+js = rep(js, "const CFG = window.MP_BETA || {};", fs.readFileSync(path.join(root, 'tools/fehlerprotokoll.js'), 'utf8') + "const CFG = window.MP_BETA || {};", 'Fehlerprotokoll');
+js = rep(js, '    <details class="card how"><summary><b>🔒 Datenschutz auf einen Blick</b></summary>', "    <div class=\"card\"><p><b>Fehlerprotokoll auf diesem Gerät</b></p><p class=\"mut small\">${fehlerAnzahl()} ${fehlerAnzahl() === 1 ? 'Eintrag' : 'Einträge'} · Nur Zeitpunkt und technische Fehlerart, keine Beträge, Namen, Fehlermeldungen oder Finanzdaten. Nichts wird gesendet.</p>\n      <div class=\"acts\"><button class=\"btn sec\" data-act=\"errorExport\" ${fehlerAnzahl() ? '' : 'disabled'}>Fehlerbericht als Text speichern</button></div></div>\n" + '    <details class="card how"><summary><b>🔒 Datenschutz auf einen Blick</b></summary>', 'Fehlerprotokoll: Karte');
+js = rep(js, "    if (a === 'logos') {", "    if (a === 'errorExport') { fehlerExport(); return; }\n" + "    if (a === 'logos') {", 'Fehlerprotokoll: Knopf');
 // Beispieldaten auf den aktuellen Monat verschieben
 js = rep(js, "let applying = false;", `let applying = false;
 function demoData() {
@@ -59,13 +63,23 @@ js = rep(js, "S.settings.testDate = '';\n", "if (!S.demo) S.settings.testDate = 
 js = rep(js, "if (S.demo) { const tok = S.sync && S.sync.token; S = MP.emptyState(); S.welcome = true; if (tok) S.sync = { token: tok }; saveLocal(); }",
   "delete S.sync; delete S.syncStatus;", 'Kein Sync');
 // Kopfzeile + Hinweise auf "Heute"
-js = rep(js, "$('#view').innerHTML = fn(sub);", "$('#view').innerHTML = ((VIEWS[v] ? v : 'heute') === 'heute' ? betaBanner() : '') + fn(sub);", 'Banner');
+// Beta 1.15: Geldzahl zuerst. Banner und Ansichts-Frage stehen direkt unter dem Tagesbudget.
+js = rep(js, "  ${ui.homeEdit ? '' : viewChoice()}\n", '', 'Ansichts-Frage oben weg');
+js = rep(js, "id=\"homeGrid\">${top.map(cell).join('')}</div>`;", "id=\"homeGrid\">${betaNachBudget(top.map(cell), top, ed)}</div>`;", 'Karten nach Tagesbudget');
+js = rep(js, "  <p class=\"note deck-hint\">", "  ${betaBanner()}\n  <p class=\"note deck-hint\">", 'Banner im Ruhig-Modus');
 js = rep(js, "function refresh() {", `function betaBanner() {
   if (S.welcome) return '';
   if (S.demo) return '<div class="card beta-note"><b>Du siehst erfundene Beispieldaten.</b> <span class="small">Probier ruhig alles aus.' + (S.settings.testDate ? ' Beispieltag: ' + dDE(S.settings.testDate) + '.' : '') + '</span><div class="acts"><button class="btn" data-act="betaOwn">Mit eigenem Kontostand starten</button></div></div>';
   const days = S.betaSince ? (Date.now() - S.betaSince) / 864e5 : 0;
   if (!S.fbDone && days >= 7 && !(S.fbLater > Date.now())) return '<div class="card beta-note"><b>Kurzes Feedback? 🙏</b> <span class="small">Du testest seit einer Woche. Etwa 3 Minuten.</span><div class="acts"><a class="btn" href="../feedback.html" data-act="fbGo">Feedback geben</a><button class="btn sec" data-act="fbLater">Später</button></div></div>';
   return '';
+}
+// Setzt Banner und Ansichts-Frage hinter die Kachel „Tagesbudget“ (steht sie nicht oben, an den Anfang).
+function betaNachBudget(kacheln, items, ed) {
+  const karten = ed ? '' : betaBanner() + viewChoice();
+  if (!karten) return kacheln.join('');
+  const i = items.findIndex(x => x[0] === 'budget') + 1;
+  return kacheln.slice(0, i).join('') + '<div class="hb l beta-karten">' + karten + '</div>' + kacheln.slice(i).join('');
 }
 function refresh() {`, 'Banner-Funktion');
 // Bank-Seite: nur Hinweis
@@ -124,15 +138,19 @@ js = cut(js, "function welcome() {", "function setupSheet() {", `function welcom
     <ul class="small"><li><b>Tagesbudget:</b> so viel kannst du heute ausgeben.</li><li><b>Kaufcheck:</b> Ja, Knapp oder Nein in Sekunden.</li><li><b>Zu erledigen:</b> nur das, was wirklich ansteht.</li></ul>
     <div class="card small"><b>Kurz vorab:</b><ul class="facts"><li>🧪 Kostenlose Testversion, Fehler sind möglich.</li><li>🔒 Alles bleibt in diesem Browser. Nichts wird gesendet.</li><li>✍️ Kein Bankabruf: Du trägst selbst ein.</li><li>🚫 Keine Passwörter, PINs oder TANs eingeben.</li><li>ℹ️ Keine Finanz- oder Therapieberatung.</li></ul></div>
     <label class="chk"><input type="checkbox" id="betaOk"> <span>Ich habe die <a href="../bedingungen.html">Teilnahmebedingungen</a> und den <a href="../datenschutz.html">Datenschutzhinweis</a> gelesen und bin einverstanden.</span></label>
-    <div class="acts" style="flex-direction:column">\${fresh ? '<button class="btn" data-w="demo" disabled>Erst mit Beispieldaten umschauen</button><button class="btn sec" data-w="setup" disabled>Mit eigenem Kontostand starten</button>' : '<button class="btn" data-w="ok" disabled>Weiter</button>'}</div>
-    <p class="note" id="okHint" style="text-align:center">☝️ Erst das Häkchen oben setzen, dann geht es los.</p>\`, root => {
-    const ok = root.querySelector('#betaOk'); const bs = root.querySelectorAll('[data-w]');
-    ok.onchange = () => { bs.forEach(b => { b.disabled = !ok.checked; }); root.querySelector('#okHint').hidden = ok.checked; };
-    const accept = () => { S.betaOk = true; S.betaSince = S.betaSince || Date.now(); };
+    <p class="note ok-hint" id="okHint" role="status">Setz zuerst das Häkchen, dann geht es los.</p>
+    <div class="acts" style="flex-direction:column">\${fresh ? '<button class="btn" data-w="demo" aria-disabled="true">Erst mit Beispieldaten umschauen</button><button class="btn sec" data-w="setup" aria-disabled="true">Mit eigenem Kontostand starten</button>' : '<button class="btn" data-w="ok" aria-disabled="true">Weiter</button>'}</div>\`, root => {
+    // Kein „disabled“: Ein Tipp ohne Häkchen soll sagen, was fehlt, statt still nichts zu tun.
+    const ok = root.querySelector('#betaOk'), bs = root.querySelectorAll('[data-w]'), hint = root.querySelector('#okHint'), chk = root.querySelector('.chk');
+    ok.onchange = () => { bs.forEach(b => b.setAttribute('aria-disabled', String(!ok.checked))); hint.hidden = ok.checked; if (ok.checked) chk.classList.remove('fehlt'); };
+    const accept = () => {
+      if (!ok.checked) { chk.classList.add('fehlt'); hint.classList.add('fehlt'); chk.scrollIntoView({ block: 'center' }); ok.focus({ preventScroll: true }); return false; }
+      S.betaOk = true; S.betaSince = S.betaSince || Date.now(); return true;
+    };
     if (fresh) {
-      root.querySelector('[data-w=demo]').onclick = () => { accept(); S = { ...demoData(), ...betaKeep() }; saveLocal(); closeSheet(); location.hash = '#heute'; route(); };
-      root.querySelector('[data-w=setup]').onclick = () => { accept(); setupSheet(); };
-    } else root.querySelector('[data-w=ok]').onclick = () => { accept(); saveLocal(); closeSheet(); };
+      root.querySelector('[data-w=demo]').onclick = () => { if (!accept()) return; S = { ...demoData(), ...betaKeep() }; saveLocal(); closeSheet(); location.hash = '#heute'; route(); };
+      root.querySelector('[data-w=setup]').onclick = () => { if (accept()) setupSheet(); };
+    } else root.querySelector('[data-w=ok]').onclick = () => { if (!accept()) return; saveLocal(); closeSheet(); };
   });
 }
 `, 'Willkommen');
@@ -169,6 +187,12 @@ fs.writeFileSync(path.join(root, 'app/app.css'), read('app.css') + `
 .beta-note .acts .btn{text-align:center;text-decoration:none}
 .chk{display:flex;gap:10px;align-items:flex-start;margin:12px 0;font-size:.92rem}
 .chk input{width:22px;height:22px;flex:none;margin-top:2px}
+.chk.fehlt{outline:3px solid var(--acc);outline-offset:6px;border-radius:8px}
+.ok-hint{margin:0 0 10px;text-align:center}
+.ok-hint.fehlt{color:var(--txt,inherit);font-weight:700;font-size:1rem}
+.btn[aria-disabled=true]{opacity:.5}
+.beta-karten>.card{margin:0}
+.beta-karten{gap:10px}
 .facts{list-style:none;margin:6px 0 0;padding:0}
 .facts li{margin:4px 0}
 .tag+.tag{margin-left:6px}

@@ -581,6 +581,12 @@ details.card:not(.setgrp)[open]>summary::before{transform:rotate(90deg)}
 .beta-note .acts .btn{text-align:center;text-decoration:none}
 .chk{display:flex;gap:10px;align-items:flex-start;margin:12px 0;font-size:.92rem}
 .chk input{width:22px;height:22px;flex:none;margin-top:2px}
+.chk.fehlt{outline:3px solid var(--acc);outline-offset:6px;border-radius:8px}
+.ok-hint{margin:0 0 10px;text-align:center}
+.ok-hint.fehlt{color:var(--txt,inherit);font-weight:700;font-size:1rem}
+.btn[aria-disabled=true]{opacity:.5}
+.beta-karten>.card{margin:0}
+.beta-karten{gap:10px}
 .facts{list-style:none;margin:6px 0 0;padding:0}
 .facts li{margin:4px 0}
 .tag+.tag{margin-left:6px}

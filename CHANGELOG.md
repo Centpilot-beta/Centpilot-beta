@@ -1,5 +1,12 @@
 # Änderungen
 
+## Beta 1.15 – 25.12.2026 (Stand Live v0.19.0)
+- Willkommen: Wer ohne Häkchen auf einen Startknopf tippt, sieht jetzt direkt am Häkchen, was fehlt. Vorher passierte nichts
+- Heute: Das Tagesbudget steht wieder zuerst. Der Beispieldaten-Hinweis und die Frage „Ruhig oder Alles“ stehen direkt darunter
+- Feedback: Preisfrage um „Abo 2,99 € im Monat (ohne Bankabruf)“ und „Einmalig 49,99 €“ ergänzt
+- Datenschutzhinweis nennt das lokale Fehlerprotokoll aus Beta 1.14
+- Bauskript enthält das Fehlerprotokoll, damit es bei einem Neubau nicht verloren geht
+
 ## Beta 1.14 – 08.12.2026 (Stand Live v0.19.0)
 - Fehler werden lokal gespeichert (max. 30): nur Zeitpunkt und technische Fehlerart, keine Meldungen, Stacktraces, Namen oder Beträge
 - Unter Mehr → Daten lässt sich der Bericht manuell als Textdatei speichern; es wird nichts gesendet

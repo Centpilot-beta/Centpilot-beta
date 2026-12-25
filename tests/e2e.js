@@ -37,10 +37,16 @@ const server = http.createServer((req, res) => {
 
   await page.goto(U + 'app/'); await page.waitForTimeout(400);
   check(await page.isVisible('#betaOk'), 'Begrüßung mit Zustimmung beim ersten Start');
-  check(await page.isDisabled('[data-w=demo]') && await page.isDisabled('[data-w=setup]'), 'Start erst nach Zustimmung möglich');
+  const gestartet = () => page.evaluate(() => !!JSON.parse(localStorage.getItem('moneypilot.public-beta.v1') || '{}').betaOk);
+  for (const w of ['demo', 'setup']) {
+    await page.locator('[data-w=' + w + ']').click({ force: true }); await page.waitForTimeout(100);
+    check(await page.isVisible('#betaOk') && !(await gestartet()), `Ohne Häkchen kein Start (${w})`);
+  }
+  check(await page.evaluate(() => { const h = document.querySelector('#okHint'), r = h.getBoundingClientRect(); return !h.hidden && r.top >= 0 && r.bottom <= innerHeight && !!document.querySelector('.chk.fehlt'); }), 'Tipp ohne Häkchen zeigt sichtbar, was fehlt');
   await page.check('#betaOk'); await page.click('[data-w=demo]'); await page.waitForTimeout(200);
   check(await page.isVisible('#demoTag') && (await page.textContent('#demoTag')).includes('Beispieldaten'), 'Beta-Kennzeichnung sichtbar');
   check(await page.isVisible('[data-act=betaOwn]'), 'Hinweis „Mit eigenem Kontostand starten“ bei Beispieldaten');
+  check(await page.evaluate(() => { const z = document.querySelector('#homeGrid [data-hb=budget]').getBoundingClientRect(), k = document.querySelector('.beta-karten').getBoundingClientRect(); return z.top < k.top; }), 'Tagesbudget steht vor Hinweisen und Ansichts-Frage');
   await page.fill('#price', '49'); await page.waitForTimeout(150);
   check(/Ja|Knapp|Nein/.test(await page.textContent('#verdict')), 'Kaufcheck antwortet');
 
@@ -93,7 +99,9 @@ const server = http.createServer((req, res) => {
   // Bisherige Tester ohne Zustimmung: Zustimmung wird nachgeholt, Daten bleiben
   await page.evaluate(() => { const k = 'moneypilot.public-beta.v1'; const s = JSON.parse(localStorage.getItem(k)); delete s.betaOk; localStorage.setItem(k, JSON.stringify(s)); });
   await page.reload(); await page.waitForTimeout(300);
-  check(await page.isVisible('#betaOk') && await page.isDisabled('[data-w=ok]'), 'Zustimmung für bisherige Tester');
+  check(await page.isVisible('#betaOk') && await page.getAttribute('[data-w=ok]', 'aria-disabled') === 'true', 'Zustimmung für bisherige Tester');
+  await page.locator('[data-w=ok]').click({ force: true }); await page.waitForTimeout(100);
+  check(await page.isVisible('#betaOk') && !(await gestartet()), 'Ohne Häkchen kein Weiter');
   await page.check('#betaOk'); await page.click('[data-w=ok]'); await page.waitForTimeout(150);
   check((await page.textContent('#view')).includes('850'), 'Daten bleiben nach Zustimmung erhalten');
 

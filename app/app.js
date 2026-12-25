@@ -181,7 +181,7 @@ function route() {
   const tabOf = { import: 'mehr' }; const on = VIEWS[v] ? (tabOf[v] || v) : 'heute';
   document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('on', a.dataset.v === on));
   updateBack();
-  try { $('#view').innerHTML = ((VIEWS[v] ? v : 'heute') === 'heute' ? betaBanner() : '') + fn(sub); bind(v, sub); }
+  try { $('#view').innerHTML = fn(sub); bind(v, sub); }
   catch (e) { console.error(e); $('#view').innerHTML = `<div class="card"><b>Diese Seite konnte nicht angezeigt werden.</b><p>Deine Daten sind sicher. Bitte einmal neu laden.</p><p><button class="btn" onclick="location.reload()">Neu laden</button></p><small style="opacity:.6">${esc(e.message)}</small></div>`; }
 }
 
@@ -269,6 +269,13 @@ function betaBanner() {
   if (!S.fbDone && days >= 7 && !(S.fbLater > Date.now())) return '<div class="card beta-note"><b>Kurzes Feedback? 🙏</b> <span class="small">Du testest seit einer Woche. Etwa 3 Minuten.</span><div class="acts"><a class="btn" href="../feedback.html" data-act="fbGo">Feedback geben</a><button class="btn sec" data-act="fbLater">Später</button></div></div>';
   return '';
 }
+// Setzt Banner und Ansichts-Frage hinter die Kachel „Tagesbudget“ (steht sie nicht oben, an den Anfang).
+function betaNachBudget(kacheln, items, ed) {
+  const karten = ed ? '' : betaBanner() + viewChoice();
+  if (!karten) return kacheln.join('');
+  const i = items.findIndex(x => x[0] === 'budget') + 1;
+  return kacheln.slice(0, i).join('') + '<div class="hb l beta-karten">' + karten + '</div>' + kacheln.slice(i).join('');
+}
 function refresh() { save(); route(); checkBadges(); }
 function tomb(id) { if (id) { S.deleted = S.deleted || {}; S.deleted[id] = Date.now(); } }
 
@@ -345,6 +352,7 @@ function viewCalm() {
   const cards = calmCards(), i = Math.min(ui.calmIdx || 0, cards.length - 1);
   return `${searchBar()}<div class="deck" id="calmDeck" role="region" aria-roledescription="Karten" aria-label="Das Wichtigste, zum Wischen">${cards.map((c, k) => `<section class="calm" aria-label="Karte ${k + 1} von ${cards.length}" aria-live="${k ? 'off' : 'polite'}">${c}</section>`).join('')}</div>
   <div class="dots" aria-hidden="true">${cards.map((c, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
+  ${betaBanner()}
   <p class="note deck-hint">Zur Seite wischen für die nächste Karte. Nach unten ziehen holt neue Umsätze.</p>
   <div class="acts"><button class="btn sec" data-act="calmOff">Alles anzeigen</button></div>
   <p class="note">Schaltet den Ruhig-Modus aus. Wieder an: 🌙 oben rechts auf „Heute“.</p>`;
@@ -369,7 +377,6 @@ function viewToday() {
   <p class="say">${say}</p>`;
   return `${ui.homeEdit ? '' : searchBar()}
   <div class="h1row"><h1>${C.light === 'red' ? 'Heute lieber nichts kaufen' : 'Heute frei verfügbar'}</h1>${ui.homeEdit ? '' : S.settings.calm ? '<button class="pill on" data-act="calmBack" aria-pressed="true" title="Zurück zur ruhigen Ansicht">🌙 Ruhig-Modus: an</button>' : '<button class="pill" data-act="calmOn" aria-pressed="false" title="Nur das Wichtigste zeigen">🌙 Ruhig-Modus: aus</button>'}</div>
-  ${ui.homeEdit ? '' : viewChoice()}
   ${homeGrid({ hero, todos, lightTxt })}
   ${S.settings.calm && !ui.homeEdit ? '<div class="acts"><button class="btn sec" data-act="calmBack">Zurück zur ruhigen Ansicht</button></div>' : ''}`;
 }
@@ -493,7 +500,7 @@ function homeGrid(x) {
   const top = ed ? L.items : L.items.slice(0, fi), rest = ed ? [] : L.items.slice(fi + 1);
   const restHtml = rest.map(cell).join('');
   const restNames = rest.filter(([id]) => homeBlock(id, open[id] ? 'l' : rest.find(r => r[0] === id)[1], x)).map(([id]) => HB[id][0]);
-  let html = `<div class="hgrid${ed ? ' editing' : ''}" id="homeGrid">${top.map(cell).join('')}</div>`;
+  let html = `<div class="hgrid${ed ? ' editing' : ''}" id="homeGrid">${betaNachBudget(top.map(cell), top, ed)}</div>`;
   if (!ed && restNames.length) html += `<details class="more today-more" id="todayMore" ${ui.todayMore ? 'open' : ''}><summary>Mehr anzeigen <small>${esc(restNames.join(', '))}</small></summary><div class="hgrid">${restHtml}</div></details>`;
   if (!ed) return html + `<div class="hb-entry"><button type="button" class="linkbtn" data-act="hbEdit">✏️ Startseite anpassen</button></div>`;
   const sel = ui.homeSel && ui.homeSel !== 'fold' && HB[ui.homeSel] ? ui.homeSel : null, cur = sel ? L.items.find(i => i[0] === sel) : null;
@@ -1887,15 +1894,19 @@ function welcome() {
     <ul class="small"><li><b>Tagesbudget:</b> so viel kannst du heute ausgeben.</li><li><b>Kaufcheck:</b> Ja, Knapp oder Nein in Sekunden.</li><li><b>Zu erledigen:</b> nur das, was wirklich ansteht.</li></ul>
     <div class="card small"><b>Kurz vorab:</b><ul class="facts"><li>🧪 Kostenlose Testversion, Fehler sind möglich.</li><li>🔒 Alles bleibt in diesem Browser. Nichts wird gesendet.</li><li>✍️ Kein Bankabruf: Du trägst selbst ein.</li><li>🚫 Keine Passwörter, PINs oder TANs eingeben.</li><li>ℹ️ Keine Finanz- oder Therapieberatung.</li></ul></div>
     <label class="chk"><input type="checkbox" id="betaOk"> <span>Ich habe die <a href="../bedingungen.html">Teilnahmebedingungen</a> und den <a href="../datenschutz.html">Datenschutzhinweis</a> gelesen und bin einverstanden.</span></label>
-    <div class="acts" style="flex-direction:column">${fresh ? '<button class="btn" data-w="demo" disabled>Erst mit Beispieldaten umschauen</button><button class="btn sec" data-w="setup" disabled>Mit eigenem Kontostand starten</button>' : '<button class="btn" data-w="ok" disabled>Weiter</button>'}</div>
-    <p class="note" id="okHint" style="text-align:center">☝️ Erst das Häkchen oben setzen, dann geht es los.</p>`, root => {
-    const ok = root.querySelector('#betaOk'); const bs = root.querySelectorAll('[data-w]');
-    ok.onchange = () => { bs.forEach(b => { b.disabled = !ok.checked; }); root.querySelector('#okHint').hidden = ok.checked; };
-    const accept = () => { S.betaOk = true; S.betaSince = S.betaSince || Date.now(); };
+    <p class="note ok-hint" id="okHint" role="status">Setz zuerst das Häkchen, dann geht es los.</p>
+    <div class="acts" style="flex-direction:column">${fresh ? '<button class="btn" data-w="demo" aria-disabled="true">Erst mit Beispieldaten umschauen</button><button class="btn sec" data-w="setup" aria-disabled="true">Mit eigenem Kontostand starten</button>' : '<button class="btn" data-w="ok" aria-disabled="true">Weiter</button>'}</div>`, root => {
+    // Kein „disabled“: Ein Tipp ohne Häkchen soll sagen, was fehlt, statt still nichts zu tun.
+    const ok = root.querySelector('#betaOk'), bs = root.querySelectorAll('[data-w]'), hint = root.querySelector('#okHint'), chk = root.querySelector('.chk');
+    ok.onchange = () => { bs.forEach(b => b.setAttribute('aria-disabled', String(!ok.checked))); hint.hidden = ok.checked; if (ok.checked) chk.classList.remove('fehlt'); };
+    const accept = () => {
+      if (!ok.checked) { chk.classList.add('fehlt'); hint.classList.add('fehlt'); chk.scrollIntoView({ block: 'center' }); ok.focus({ preventScroll: true }); return false; }
+      S.betaOk = true; S.betaSince = S.betaSince || Date.now(); return true;
+    };
     if (fresh) {
-      root.querySelector('[data-w=demo]').onclick = () => { accept(); S = { ...demoData(), ...betaKeep() }; saveLocal(); closeSheet(); location.hash = '#heute'; route(); };
-      root.querySelector('[data-w=setup]').onclick = () => { accept(); setupSheet(); };
-    } else root.querySelector('[data-w=ok]').onclick = () => { accept(); saveLocal(); closeSheet(); };
+      root.querySelector('[data-w=demo]').onclick = () => { if (!accept()) return; S = { ...demoData(), ...betaKeep() }; saveLocal(); closeSheet(); location.hash = '#heute'; route(); };
+      root.querySelector('[data-w=setup]').onclick = () => { if (accept()) setupSheet(); };
+    } else root.querySelector('[data-w=ok]').onclick = () => { if (!accept()) return; saveLocal(); closeSheet(); };
   });
 }
 function setupSheet() {

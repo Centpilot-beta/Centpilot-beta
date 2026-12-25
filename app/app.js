@@ -262,11 +262,13 @@ function swEnd() {
   sw = null; edge.style.opacity = 0; edge.style.transform = '';
 }
 window.addEventListener('touchend', swEnd); window.addEventListener('touchcancel', () => { sw = null; edge.style.opacity = 0; });
+// Feedback-Frist aus config.js, überall derselbe Text. Leer, wenn keine gesetzt ist.
+const fristText = () => (CFG.frist && CFG.frist()) || '';
 function betaBanner() {
   if (S.welcome) return '';
   if (S.demo) return '<div class="card beta-note"><b>Du siehst erfundene Beispieldaten.</b> <span class="small">Probier ruhig alles aus.' + (S.settings.testDate ? ' Beispieltag: ' + dDE(S.settings.testDate) + '.' : '') + '</span><div class="acts"><button class="btn" data-act="betaOwn">Mit eigenem Kontostand starten</button></div></div>';
   const days = S.betaSince ? (Date.now() - S.betaSince) / 864e5 : 0;
-  if (!S.fbDone && days >= 7 && !(S.fbLater > Date.now())) return '<div class="card beta-note"><b>Kurzes Feedback? 🙏</b> <span class="small">Du testest seit einer Woche. Etwa 3 Minuten.</span><div class="acts"><a class="btn" href="../feedback.html" data-act="fbGo">Feedback geben</a><button class="btn sec" data-act="fbLater">Später</button></div></div>';
+  if (!S.fbDone && days >= 7 && !(S.fbLater > Date.now())) return '<div class="card beta-note"><b>Kurzes Feedback? 🙏</b> <span class="small">Du testest seit einer Woche. Etwa 1 Minute.' + (fristText() ? ' Bitte bis ' + fristText() + '.' : '') + '</span><div class="acts"><a class="btn" href="../feedback.html" data-act="fbGo">Feedback geben</a><button class="btn sec" data-act="fbLater">Später</button></div></div>';
   return '';
 }
 // Setzt Banner und Ansichts-Frage hinter die Kachel „Tagesbudget“ (steht sie nicht oben, an den Anfang).
@@ -1447,8 +1449,8 @@ function viewMore(sub) {
     <div class="card"><p><b>Mit eigenem Kontostand neu starten</b></p><p class="mut small">Löscht alle Umsätze und Einträge. Kategorien und Regeln bleiben als Vorlage.</p>
       <div class="acts" id="resetActs"><button class="btn sec" data-act="resetAsk">Neu einrichten</button></div></div>`;
   }
-  const beta = `<a class="tile wide beta-tile" href="../feedback.html"><span class="ti" aria-hidden="true">💬</span><span class="main"><b>Beta-Feedback geben</b><small>3 Minuten · hilft enorm</small></span><span aria-hidden="true">›</span></a>`;
-  const betaRows = `<a class="li" href="../#testen"><span class="main"><span class="t">Test-Aufgaben</span><span class="s">Was du ausprobieren kannst</span></span><span aria-hidden="true">›</span></a><a class="li" href="../bedingungen.html"><span class="main"><span class="t">Teilnahmebedingungen</span><span class="s">Was für die Beta gilt</span></span><span aria-hidden="true">›</span></a>`;
+  const beta = `<a class="tile wide beta-tile" href="../feedback.html"><span class="ti" aria-hidden="true">💬</span><span class="main"><b>Beta-Feedback geben</b><small>1 Minute · ${fristText() ? 'bitte bis ' + fristText() : 'hilft enorm'}</small></span><span aria-hidden="true">›</span></a>`;
+  const betaRows = `<a class="li" href="../#testen"><span class="main"><span class="t">Test-Aufgaben</span><span class="s">3 Aufgaben, etwa 5 Minuten</span></span><span aria-hidden="true">›</span></a><a class="li" href="../bedingungen.html"><span class="main"><span class="t">Teilnahmebedingungen</span><span class="s">Was für die Beta gilt</span></span><span aria-hidden="true">›</span></a>`;
   const items = [['recurring', 'Fixkosten & Abos', `${S.recurring.length} Einträge`], ['incomes', 'Regelmäßige Einnahmen', `${(S.incomes || []).length ? (S.incomes || []).length + ' Einträge' : 'Gehalt & Co. planen'}`], ['goals', 'Sparziele', `${(S.goals || []).length} Ziele`], ['erfolge', 'Stimmung & Erfolge', 'Gefühl bei Käufen, Serien, Abzeichen'], ['debts', 'Schulden', `${S.debts.length} Einträge`], ['categories', 'Kategorien & Limits', `${S.categories.length} Kategorien`],
     ['rules', 'Regeln', `${S.rules.length} Suchwörter`], ['tarif', 'Mein Tarif', window.CPL ? CPL.label(LIC).title + ' · ' + CPL.label(LIC).text : 'Beta'], ['einstellungen', 'Einstellungen', 'Startkontostand, Puffer'], ['bank', 'Bankabruf & Sync', 'In der Beta aus'], ['daten', 'Daten', 'Backup, neu starten']];
   const F = C.forecast;

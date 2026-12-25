@@ -14,13 +14,13 @@ Details: [DATENSCHUTZ-TECHNIK.md](DATENSCHUTZ-TECHNIK.md)
 ## Aufbau
 | Pfad | Inhalt |
 | --- | --- |
-| `index.html` | Startseite mit Test-Aufgaben |
+| `index.html` | Startseite mit drei Test-Aufgaben |
 | `app/` | Die Beta-App (PWA, offline-fähig). `core.js` = Rechenkern, `app.js` = Oberfläche |
 | `feedback.html`, `js/feedback.js` | Feedback-Formular, baut nur Text/E-Mail zusammen |
 | `impressum.html`, `datenschutz.html` | Rechtstexte |
 | `bedingungen.html` | Teilnahmebedingungen (Zustimmung beim ersten Start) |
 | `tools/build-app.mjs` | Erzeugt `app/app.js`, `core.js`, `app.css` aus der Live-App |
-| `config.js` | Version, Feedback-Adresse, Beta-Ende |
+| `config.js` | Version, Feedback-Adresse, Feedback-Frist, Beta-Ende |
 | `tests/` | Rechenkern-Tests, Datenschutz-Scan, Klick-Test im Browser |
 
 ## Prüfen

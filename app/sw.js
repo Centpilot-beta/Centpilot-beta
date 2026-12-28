@@ -1,17 +1,4 @@
-// CentPilot Beta – Service Worker (offline). Version erhöhen, wenn sich Dateien ändern.
-const V = 'mp-beta-1.18.0';
-const FILES = ['./', 'index.html', 'app.css', 'core.js', 'license.js', 'app.js', '../config.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/logo.svg', 'wartung.html'];
-self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('mp-beta') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
-self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
-  if (new URL(e.request.url).pathname.endsWith('wartung.json')) return; // Wartungs-Schalter immer frisch
-  // Netzwerk zuerst (max. 8 s), sonst Cache. Nur gute Antworten speichern; Seite down → Wartungsseite.
-  const net = Promise.race([fetch(e.request, { cache: 'no-cache' }), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 8000))]);
-  e.respondWith(net.then(r => {
-    if (r.ok && r.type === 'basic') { const copy = r.clone(); caches.open(V).then(c => c.put(e.request, copy)); return r; }
-    if (r.status >= 500) throw new Error('server');
-    return r;
-  }).catch(async () => (await caches.match(e.request, { ignoreSearch: true }))
-    || (e.request.mode === 'navigate' ? caches.match('wartung.html') : Response.error())));
-});
+// Retire public beta worker; no user storage or other cache is touched.
+self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));
+self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith('mp-beta-'))await caches.delete(key);await self.clients.claim();})()));
+self.addEventListener('fetch',e=>{if(e.request.mode==='navigate'&&new URL(e.request.url).href.startsWith(self.registration.scope)){e.respondWith(fetch(new URL('index.html',self.registration.scope),{cache:'no-store'}));}});

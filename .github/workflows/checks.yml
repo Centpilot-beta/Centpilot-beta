@@ -9,11 +9,14 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  archived-regression:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 737405910017d824db2f9b2f3b82f161ab33fbb3
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -36,3 +39,18 @@ jobs:
           node tests/home-test.js http://localhost:8000/app/ moneypilot.public-beta.v1
           node tests/tarif-test.js http://localhost:8000/app/
           node tests/feedback-test.js http://localhost:8000/
+
+  retirement:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/retirement-test.js && node tests/privacy-scan.js
+      - run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8000 >/dev/null 2>&1 &
+          sleep 1
+          node tests/retirement-ui-test.js http://localhost:8000/

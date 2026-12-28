@@ -11,6 +11,7 @@ const TEXT = /\.(html|js|css|json|webmanifest|md|csv|txt)$/i;
 const ALLOWED_URLS = [
   'https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement',
   'https://centpilot-beta.github.io/Centpilot-beta/',
+  'https://mrtdog1919.github.io/Toms-DIGITAL-SYSTEMS/',
   'http://www.w3.org/2000/svg',
 ];
 

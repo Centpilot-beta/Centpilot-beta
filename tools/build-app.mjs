@@ -2,6 +2,8 @@
 // Aufruf: node tools/build-app.mjs <Pfad zum Live-Repo>   (Standard: ../toms-digital-systems)
 // Danach: Version in config.js und app/sw.js erhöhen, ?v= in app/index.html anpassen, npm test.
 // Die Beta enthält keinen Server-Code: Bankabruf, Gerätesync und Browser-Spracherkennung werden entfernt.
+// Historic generator: no longer publishes a separate beta.
+if(process.env.CP_ARCHIVE_FIXTURE!=='1'||process.env.CI!=='true')throw new Error('Beta pausiert; Haupt-App nutzen.');
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
